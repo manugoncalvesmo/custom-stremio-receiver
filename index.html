@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Custom Stremio Receiver</title>
+  <script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100vw; height: 100vh; overflow: hidden;
+      background: #07070f; color: #f8fafc;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+
+    /* Official Google Cast Media Player */
+    cast-media-player {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      --background-color: #07070f;
+      --splash-color: #07070f;
+      --theme-hue: 262;
+      --progress-color: #8b5cf6;
+      --buffering-color: #38bdf8;
+      z-index: 1;
+      transition: transform 0.6s ease, border-radius 0.6s ease;
+    }
+    cast-media-player.hidden-player {
+      opacity: 0;
+      pointer-events: none;
+    }
+    cast-media-player.pip-mode {
+      transform: translate(-25vw, -22vh) scale(0.42);
+      border-radius: 22px;
+      overflow: hidden;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.8);
+      z-index: 6;
+    }
+
+    /* Custom Fullscreen Overlay Layer (loading, next_episode, still_watching, suggestions) */
+    #uiOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: none;
+      background: #07070f;
+    }
+    #uiOverlay.visible { display: block; }
+    #uiOverlay.transparent-bg {
+      background: linear-gradient(180deg, rgba(7,7,15,0.25) 0%, rgba(7,7,15,0.88) 58%, rgba(7,7,15,0.98) 100%);
+    }
+
+    .backdrop {
+      position: fixed; inset: 0;
+      background-size: cover; background-position: center;
+      filter: blur(28px) brightness(0.32) saturate(1.2);
+      transform: scale(1.08);
+      z-index: 0;
+    }
+    .scrim {
+      position: fixed; inset: 0;
+      background: linear-gradient(180deg, rgba(7,7,15,0.52) 0%, rgba(7,7,15,0.78) 55%, rgba(7,7,15,0.96) 100%);
+      z-index: 1;
+    }
+    .wrap {
+      position: relative; z-index: 2;
+      width: 100vw; height: 100vh;
+      padding: 40px 56px;
+      display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .topbar {
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 12px;
+      font-size: 24px; font-weight: 800; letter-spacing: 0.4px;
+    }
+    .dot {
+      width: 12px; height: 12px; border-radius: 50%;
+      background: #8b5cf6; box-shadow: 0 0 16px #8b5cf6;
+    }
+    .pill {
+      padding: 10px 20px; border-radius: 999px;
+      background: rgba(15, 23, 42, 0.84);
+      border: 1px solid rgba(255,255,255,0.16);
+      font-size: 18px; font-weight: 700; color: #e2e8f0;
+      font-variant-numeric: tabular-nums;
+    }
+    .pill.accent {
+      background: rgba(139, 92, 246, 0.28);
+      border-color: rgba(139, 92, 246, 0.6);
+      color: #ddd6fe;
+    }
+
+    .hero {
+      display: flex; align-items: center; gap: 40px;
+      max-width: 1080px; margin: auto 0;
+    }
+    .poster {
+      width: 240px; height: 356px; border-radius: 20px;
+      object-fit: cover; background: #1e1b4b;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.65);
+      border: 1px solid rgba(255,255,255,0.14);
+      flex-shrink: 0;
+    }
+    .hero-text { min-width: 0; }
+    .eyebrow {
+      display: inline-block; padding: 6px 14px; border-radius: 999px;
+      background: rgba(139,92,246,0.22); color: #c4b5fd;
+      border: 1px solid rgba(139,92,246,0.45);
+      font-size: 15px; font-weight: 700; margin-bottom: 14px;
+      text-transform: uppercase; letter-spacing: 0.8px;
+    }
+    .eyebrow.green {
+      background: rgba(34,197,94,0.18); color: #86efac;
+      border-color: rgba(34,197,94,0.45);
+    }
+    .eyebrow.warn {
+      background: rgba(245,158,11,0.18); color: #fde68a;
+      border-color: rgba(245,158,11,0.45);
+    }
+    h1 { font-size: 48px; line-height: 1.1; margin-bottom: 14px; }
+    .sub { font-size: 22px; color: #cbd5e1; line-height: 1.4; }
+
+    .loader-row {
+      margin-top: 24px; display: flex; align-items: center; gap: 16px;
+    }
+    .spinner {
+      width: 34px; height: 34px; border-radius: 50%;
+      border: 3.5px solid rgba(255,255,255,0.16);
+      border-top-color: #a78bfa;
+      animation: spin 0.9s linear infinite;
+      flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loader-bar {
+      width: 340px; height: 6px;
+      border-radius: 999px; background: rgba(255,255,255,0.12);
+      overflow: hidden;
+    }
+    .loader-fill {
+      width: 45%; height: 100%; border-radius: 999px;
+      background: linear-gradient(90deg, #8b5cf6, #38bdf8);
+      animation: slide 1.5s infinite ease-in-out;
+    }
+    @keyframes slide {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(260%); }
+    }
+
+    /* 5 Suggestions anchored along the bottom */
+    .sug-header { margin-top: 20px; }
+    .sug-header h1 { font-size: 42px; margin-bottom: 8px; }
+    .sug-header .sub { font-size: 20px; color: #cbd5e1; }
+    .sug-section-label {
+      font-size: 16px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 1px; color: #a5b4fc; margin-bottom: 14px;
+    }
+    .sug-row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 20px;
+      width: 100%;
+    }
+    .sug-card {
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex; flex-direction: column;
+      box-shadow: 0 14px 34px rgba(0,0,0,0.55);
+    }
+    .sug-poster {
+      width: 100%; aspect-ratio: 2 / 3;
+      object-fit: cover; background: #1e1b4b;
+    }
+    .sug-body { padding: 12px 14px; }
+    .sug-title {
+      font-size: 16px; font-weight: 700; line-height: 1.25;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .sug-meta {
+      margin-top: 4px; font-size: 13.5px; color: #94a3b8;
+      display: flex; justify-content: space-between;
+    }
+    .sug-rating { color: #fde68a; font-weight: 700; }
+
+    .footer-note {
+      font-size: 15px; color: #94a3b8;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+
+    /* Floating Toast over Live Video */
+    #tvToast {
+      position: fixed;
+      top: 32px; right: 44px;
+      z-index: 30;
+      padding: 14px 22px;
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(139, 92, 246, 0.55);
+      color: #f8fafc;
+      font-size: 18px; font-weight: 600;
+      box-shadow: 0 14px 36px rgba(0,0,0,0.6);
+      opacity: 0;
+      transform: translateY(-10px);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+      pointer-events: none;
+    }
+    #tvToast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <cast-media-player id="mediaPlayer" class="hidden-player"></cast-media-player>
+
+  <div id="uiOverlay">
+    <div class="backdrop" id="backdrop"></div>
+    <div class="scrim" id="scrim"></div>
+    <div class="wrap" id="root"></div>
+  </div>
+
+  <div id="tvToast"></div>
+
+  <script>
+    const CUSTOM_NS = 'urn:x-cast:com.customstremio.ui';
+    const context = cast.framework.CastReceiverContext.getInstance();
+    const playerManager = context.getPlayerManager();
+
+    const mediaPlayerEl = document.getElementById('mediaPlayer');
+    const uiOverlay = document.getElementById('uiOverlay');
+    const backdropEl = document.getElementById('backdrop');
+    const scrimEl = document.getElementById('scrim');
+    const rootEl = document.getElementById('root');
+    const toastEl = document.getElementById('tvToast');
+
+    let currentState = null;
+    let toastTimer = null;
+
+    function esc(s) {
+      return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    function fmtCountdown(sec) {
+      const s = Math.max(0, Math.ceil(sec));
+      if (s >= 60) {
+        const m = Math.floor(s / 60);
+        const r = s % 60;
+        return `${m}:${String(r).padStart(2, '0')}`;
+      }
+      return `${s}s`;
+    }
+
+    function showToast(text, durationMs = 4500) {
+      if (!text) return;
+      toastEl.textContent = text;
+      toastEl.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('show'), durationMs);
+    }
+
+    function hideOverlay() {
+      currentState = null;
+      uiOverlay.classList.remove('visible', 'transparent-bg');
+      mediaPlayerEl.classList.remove('pip-mode', 'hidden-player');
+    }
+
+    function renderOverlay(st) {
+      currentState = st;
+      const mode = st.mode || 'loading';
+
+      if (mode === 'clear') {
+        hideOverlay();
+        return;
+      }
+
+      if (mode === 'toast') {
+        showToast(st.text || st.message, st.durationMs || 4500);
+        return;
+      }
+
+      const isPip = Boolean(st.pip);
+      uiOverlay.classList.add('visible');
+      uiOverlay.classList.toggle('transparent-bg', isPip);
+      mediaPlayerEl.classList.toggle('pip-mode', isPip);
+      mediaPlayerEl.classList.toggle('hidden-player', !isPip);
+
+      backdropEl.style.display = isPip ? 'none' : 'block';
+      scrimEl.style.display = isPip ? 'none' : 'block';
+      if (!isPip && (st.backdrop || st.poster)) {
+        backdropEl.style.backgroundImage = `url('${st.backdrop || st.poster}')`;
+      }
+
+      if (mode === 'suggestions') {
+        const items = (st.suggestions || []).slice(0, 5);
+        rootEl.innerHTML = `
+          <div class="topbar">
+            <div class="brand"><span class="dot"></span> Custom Stremio</div>
+            <div class="pill accent" id="tvCountdown">Liberando TV en --</div>
+          </div>
+          <div class="sug-header" style="${isPip ? 'margin-left:46vw;margin-top:0;' : ''}">
+            <div class="eyebrow">Créditos detectados · Fin de reproducción</div>
+            <h1>${esc(st.heading || '¿Qué vemos ahora?')}</h1>
+            <p class="sub">${esc(st.subtitle || 'Elegí tu próxima película o serie desde el celular.')}</p>
+          </div>
+          <div>
+            <div class="sug-section-label">Sugerencias para vos</div>
+            <div class="sug-row">
+              ${items.map((m) => `
+                <div class="sug-card">
+                  ${m.poster ? `<img class="sug-poster" src="${esc(m.poster)}" alt="" />` : '<div class="sug-poster"></div>'}
+                  <div class="sug-body">
+                    <div class="sug-title">${esc(m.name || m.title)}</div>
+                    <div class="sug-meta">
+                      <span>${esc(m.releaseInfo || '')}</span>
+                      ${m.imdbRating ? `<span class="sug-rating">★ ${esc(m.imdbRating)}</span>` : ''}
+                    </div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      } else if (mode === 'next_episode') {
+        rootEl.innerHTML = `
+          <div class="topbar">
+            <div class="brand"><span class="dot"></span> Custom Stremio</div>
+            <div class="pill accent" id="tvCountdown">Comenzando en --</div>
+          </div>
+          <div class="hero">
+            ${st.poster ? `<img class="poster" src="${esc(st.poster)}" alt="" />` : ''}
+            <div class="hero-text">
+              <div class="eyebrow ${st.preloaded ? 'green' : ''}">${st.preloaded ? '⚡ Precargado 100% local' : 'Siguiente episodio'}</div>
+              <h1>${esc(st.title || 'Próximo episodio')}</h1>
+              <p class="sub">${esc(st.subtitle || 'Preparando reproducción automática...')}</p>
+            </div>
+          </div>
+          <div class="footer-note">
+            <span>Podés cancelar o cambiar opciones desde tu celular</span>
+            <span id="tvClock"></span>
+          </div>
+        `;
+      } else if (mode === 'still_watching') {
+        rootEl.innerHTML = `
+          <div class="topbar">
+            <div class="brand"><span class="dot"></span> Custom Stremio</div>
+            <div class="pill" id="tvCountdown">Liberando TV en --</div>
+          </div>
+          <div class="hero">
+            ${st.poster ? `<img class="poster" src="${esc(st.poster)}" alt="" />` : ''}
+            <div class="hero-text">
+              <div class="eyebrow warn">Pausa automática</div>
+              <h1>¿Seguís viendo?</h1>
+              <p class="sub">${esc(st.subtitle || 'Confirmá desde tu celular para continuar con el próximo episodio.')}</p>
+            </div>
+          </div>
+          <div class="footer-note">
+            <span>Próximo: ${esc(st.title || '')}</span>
+            <span id="tvClock"></span>
+          </div>
+        `;
+      } else {
+        // loading
+        rootEl.innerHTML = `
+          <div class="topbar">
+            <div class="brand"><span class="dot"></span> Custom Stremio</div>
+            <div class="pill">${esc(st.deviceName || 'Chromecast')}</div>
+          </div>
+          <div class="hero">
+            ${st.poster ? `<img class="poster" src="${esc(st.poster)}" alt="" />` : ''}
+            <div class="hero-text">
+              <div class="eyebrow">${esc(st.badge || 'Cargando')}</div>
+              <h1>${esc(st.title || 'Preparando...')}</h1>
+              <p class="sub">${esc(st.subtitle || 'Buscando la mejor fuente en tu idioma...')}</p>
+              <div class="loader-row">
+                <div class="spinner"></div>
+                <div class="loader-bar"><div class="loader-fill"></div></div>
+              </div>
+            </div>
+          </div>
+          <div class="footer-note">
+            <span>Custom Stremio Homelab</span>
+            <span id="tvClock"></span>
+          </div>
+        `;
+      }
+
+      updateTimers();
+    }
+
+    function updateTimers() {
+      const clockEl = document.getElementById('tvClock');
+      if (clockEl) clockEl.textContent = new Date().toTimeString().slice(0, 5);
+      const cdEl = document.getElementById('tvCountdown');
+      if (cdEl && currentState?.expiresAt) {
+        const remSec = Math.max(0, (currentState.expiresAt - Date.now()) / 1000);
+        const prefix = currentState.mode === 'next_episode' ? 'Comenzando en ' : 'Liberando TV en ';
+        cdEl.textContent = `${prefix}${fmtCountdown(remSec)}`;
+      }
+    }
+    setInterval(updateTimers, 500);
+
+    // Listen to custom UI commands from our homelab backend
+    context.addCustomMessageListener(CUSTOM_NS, (event) => {
+      const data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
+      if (data) renderOverlay(data);
+    });
+
+    // When native media starts playing in CAF, hide full overlay automatically
+    playerManager.addEventListener(cast.framework.events.EventType.PLAYING, () => {
+      if (currentState && currentState.mode === 'loading') {
+        hideOverlay();
+      }
+    });
+
+    // Start Cast Receiver with idle timeout of 5 minutes (we manage our own auto-close)
+    const options = new cast.framework.CastReceiverOptions();
+    options.customNamespaces = { [CUSTOM_NS]: cast.framework.system.MessageType.JSON };
+    options.disableIdleTimeout = true;
+    context.start(options);
+  </script>
+</body>
+</html>
