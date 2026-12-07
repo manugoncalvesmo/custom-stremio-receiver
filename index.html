@@ -9,8 +9,8 @@
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
       width: 100vw; height: 100vh; overflow: hidden;
-      background: #07070f; color: #f8fafc;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: #0D0D0F; color: #F2F2F4;
+      font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
     }
 
     /* Official Google Cast Media Player */
@@ -19,13 +19,13 @@
       inset: 0;
       width: 100vw;
       height: 100vh;
-      --background-color: #07070f;
-      --splash-color: #07070f;
-      --theme-hue: 262;
-      --progress-color: #8b5cf6;
-      --buffering-color: #38bdf8;
+      --background-color: #0D0D0F;
+      --splash-color: #0D0D0F;
+      --theme-hue: 46;
+      --progress-color: #D4B44A;
+      --buffering-color: #E0C25C;
       z-index: 1;
-      transition: transform 0.6s ease, border-radius 0.6s ease;
+      transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), border-radius 0.6s ease;
     }
     cast-media-player.hidden-player {
       opacity: 0;
@@ -79,19 +79,19 @@
     }
     .dot {
       width: 12px; height: 12px; border-radius: 50%;
-      background: #8b5cf6; box-shadow: 0 0 16px #8b5cf6;
+      background: #D4B44A; box-shadow: 0 0 16px rgba(212,180,74,0.65);
     }
     .pill {
       padding: 10px 20px; border-radius: 999px;
-      background: rgba(15, 23, 42, 0.84);
-      border: 1px solid rgba(255,255,255,0.16);
-      font-size: 18px; font-weight: 700; color: #e2e8f0;
+      background: rgba(22, 22, 25, 0.88);
+      border: 1px solid rgba(255,255,255,0.12);
+      font-size: 18px; font-weight: 700; color: #F2F2F4;
       font-variant-numeric: tabular-nums;
     }
     .pill.accent {
-      background: rgba(139, 92, 246, 0.28);
-      border-color: rgba(139, 92, 246, 0.6);
-      color: #ddd6fe;
+      background: rgba(212, 180, 74, 0.16);
+      border-color: rgba(212, 180, 74, 0.45);
+      color: #D4B44A;
     }
 
     .hero {
@@ -100,49 +100,49 @@
     }
     .poster {
       width: 240px; height: 356px; border-radius: 20px;
-      object-fit: cover; background: #1e1b4b;
-      box-shadow: 0 24px 60px rgba(0,0,0,0.65);
+      object-fit: cover; background: #161619;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.72);
       border: 1px solid rgba(255,255,255,0.14);
       flex-shrink: 0;
     }
     .hero-text { min-width: 0; }
     .eyebrow {
       display: inline-block; padding: 6px 14px; border-radius: 999px;
-      background: rgba(139,92,246,0.22); color: #c4b5fd;
-      border: 1px solid rgba(139,92,246,0.45);
+      background: rgba(212, 180, 74, 0.14); color: #D4B44A;
+      border: 1px solid rgba(212, 180, 74, 0.38);
       font-size: 15px; font-weight: 700; margin-bottom: 14px;
       text-transform: uppercase; letter-spacing: 0.8px;
     }
     .eyebrow.green {
-      background: rgba(34,197,94,0.18); color: #86efac;
-      border-color: rgba(34,197,94,0.45);
+      background: rgba(92,184,116,0.16); color: #5CB874;
+      border-color: rgba(92,184,116,0.42);
     }
     .eyebrow.warn {
-      background: rgba(245,158,11,0.18); color: #fde68a;
-      border-color: rgba(245,158,11,0.45);
+      background: rgba(212, 180, 74, 0.16); color: #E0C25C;
+      border-color: rgba(212, 180, 74, 0.42);
     }
-    h1 { font-size: 48px; line-height: 1.1; margin-bottom: 14px; }
-    .sub { font-size: 22px; color: #cbd5e1; line-height: 1.4; }
+    h1 { font-size: 48px; line-height: 1.1; margin-bottom: 14px; letter-spacing: -0.025em; }
+    .sub { font-size: 22px; color: #A1A1AA; line-height: 1.4; }
 
     .loader-row {
       margin-top: 24px; display: flex; align-items: center; gap: 16px;
     }
     .spinner {
       width: 34px; height: 34px; border-radius: 50%;
-      border: 3.5px solid rgba(255,255,255,0.16);
-      border-top-color: #a78bfa;
+      border: 3.5px solid rgba(255,255,255,0.14);
+      border-top-color: #D4B44A;
       animation: spin 0.9s linear infinite;
       flex-shrink: 0;
     }
     @keyframes spin { to { transform: rotate(360deg); } }
     .loader-bar {
-      width: 340px; height: 6px;
+      width: 340px; height: 5px;
       border-radius: 999px; background: rgba(255,255,255,0.12);
       overflow: hidden;
     }
     .loader-fill {
       width: 45%; height: 100%; border-radius: 999px;
-      background: linear-gradient(90deg, #8b5cf6, #38bdf8);
+      background: #D4B44A;
       animation: slide 1.5s infinite ease-in-out;
     }
     @keyframes slide {
@@ -155,8 +155,8 @@
     .sug-header h1 { font-size: 42px; margin-bottom: 8px; }
     .sug-header .sub { font-size: 20px; color: #cbd5e1; }
     .sug-section-label {
-      font-size: 16px; font-weight: 700; text-transform: uppercase;
-      letter-spacing: 1px; color: #a5b4fc; margin-bottom: 14px;
+      font-size: 15px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 1px; color: #D4B44A; margin-bottom: 14px;
     }
     .sug-row {
       display: grid;
@@ -165,16 +165,16 @@
       width: 100%;
     }
     .sug-card {
-      background: rgba(15, 23, 42, 0.8);
-      border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(22, 22, 25, 0.88);
+      border: 1px solid rgba(255,255,255,0.10);
       border-radius: 16px;
       overflow: hidden;
       display: flex; flex-direction: column;
-      box-shadow: 0 14px 34px rgba(0,0,0,0.55);
+      box-shadow: 0 14px 34px rgba(0,0,0,0.6);
     }
     .sug-poster {
       width: 100%; aspect-ratio: 2 / 3;
-      object-fit: cover; background: #1e1b4b;
+      object-fit: cover; background: #161619;
     }
     .sug-body { padding: 12px 14px; }
     .sug-title {
@@ -182,13 +182,13 @@
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
     .sug-meta {
-      margin-top: 4px; font-size: 13.5px; color: #94a3b8;
+      margin-top: 4px; font-size: 13.5px; color: #A1A1AA;
       display: flex; justify-content: space-between;
     }
-    .sug-rating { color: #fde68a; font-weight: 700; }
+    .sug-rating { color: #D4B44A; font-weight: 700; }
 
     .footer-note {
-      font-size: 15px; color: #94a3b8;
+      font-size: 15px; color: #71717A;
       display: flex; justify-content: space-between; align-items: center;
     }
 
@@ -199,9 +199,9 @@
       z-index: 30;
       padding: 14px 22px;
       border-radius: 14px;
-      background: rgba(15, 23, 42, 0.9);
-      border: 1px solid rgba(139, 92, 246, 0.55);
-      color: #f8fafc;
+      background: rgba(22, 22, 25, 0.94);
+      border: 1px solid rgba(212, 180, 74, 0.45);
+      color: #F2F2F4;
       font-size: 18px; font-weight: 600;
       box-shadow: 0 14px 36px rgba(0,0,0,0.6);
       opacity: 0;
