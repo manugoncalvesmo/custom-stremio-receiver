@@ -751,9 +751,14 @@
         <div>
           <div class="sug-section-label">Sugerencias para vos</div>
           <div class="sug-row">
-            ${items.map((m) => `
+            ${items.map((m) => {
+              const cid = String(m.id || '').split(':')[0];
+              const fb1 = /^tt\d+$/i.test(cid) ? `https://images.metahub.space/poster/small/${cid}/img` : '';
+              const fb2 = /^tt\d+$/i.test(cid) ? `https://images.metahub.space/poster/medium/${cid}/img` : '';
+              const fbAttr = fb1 ? ` data-fb1="${esc(fb1)}" data-fb2="${esc(fb2)}" onerror="if(this.dataset.fb1&&this.src!==this.dataset.fb1){this.src=this.dataset.fb1;this.dataset.fb1='';}else if(this.dataset.fb2&&this.src!==this.dataset.fb2){this.src=this.dataset.fb2;this.dataset.fb2='';}else{this.style.visibility='hidden';}"` : '';
+              return `
               <div class="sug-card">
-                ${m.poster ? `<img class="sug-poster" decoding="async" src="${esc(m.poster)}" alt="" />` : '<div class="sug-poster"></div>'}
+                ${m.poster ? `<img class="sug-poster" decoding="async" src="${esc(m.poster)}"${fbAttr} alt="" />` : '<div class="sug-poster"></div>'}
                 <div class="sug-body">
                   <div class="sug-title">${esc(m.name || m.title)}</div>
                   <div class="sug-meta">
@@ -761,8 +766,8 @@
                     ${m.imdbRating ? `<span class="sug-rating">★ ${esc(m.imdbRating)}</span>` : ''}
                   </div>
                 </div>
-              </div>
-            `).join('')}
+              </div>`;
+            }).join('')}
           </div>
         </div>
       `;
