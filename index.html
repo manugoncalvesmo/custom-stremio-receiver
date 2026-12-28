@@ -531,8 +531,10 @@
 
     let currentState = null;
     let lastMediaMeta = { title: '', subtitle: '', poster: '' };
+    let activeCustomData = { startOffsetSec: 0, durationSec: 0, isTranscoded: false };
     let toastTimer = null;
     let actionHudTimer = null;
+    let errorOverlayTimer = null;
     let wasPaused = false;
     let inSuggestionsOverlay = false;
     let pendingFreshStart = false;
@@ -672,11 +674,18 @@
 
     function syncPauseProgressOnly() {
       const mi = playerManager.getMediaInformation();
-      const cur = Number(playerManager.getCurrentTimeSec() || 0);
-      const dur = Number(playerManager.getDurationSec() || mi?.duration || 0);
+      const cd = mi?.customData || activeCustomData || {};
+      const offsetSec = Number(cd.startOffsetSec || 0);
+      const knownDur = Number(cd.durationSec || mi?.duration || 0);
+      const rawCur = Number(playerManager.getCurrentTimeSec() || 0);
+      const rawDur = Number(playerManager.getDurationSec() || 0);
+      const cur = Math.max(0, rawCur + offsetSec);
+      const dur = Number.isFinite(knownDur) && knownDur > 5
+        ? Math.max(knownDur, Number.isFinite(rawDur) ? rawDur : 0)
+        : (Number.isFinite(rawDur) ? rawDur : 0);
       if (Number.isFinite(dur) && dur > 5) {
         pauseProgressWrapEl.style.display = 'flex';
-        pauseCurTimeEl.textContent = fmtClockSec(cur);
+        pauseCurTimeEl.textContent = fmtClockSec(Math.min(cur, dur));
         pauseDurTimeEl.textContent = fmtClockSec(dur);
         const pct = Math.max(0, Math.min(100, (cur / dur) * 100));
         pauseFillEl.style.width = `${pct.toFixed(2)}%`;
@@ -1025,11 +1034,21 @@
 
     // Zero-latency interceptors: fire BEFORE CAF even executes LOAD/PAUSE/PLAY/SEEK!
     playerManager.setMessageInterceptor(cast.framework.messages.MessageType.LOAD, (req) => {
+      if (errorOverlayTimer) {
+        clearTimeout(errorOverlayTimer);
+        errorOverlayTimer = null;
+      }
       if (req?.media?.contentId && String(req.media.contentId).toLowerCase().includes('/hlsv2/')) {
         req.media.contentType = 'application/x-mpegurl';
         req.media.hlsSegmentFormat = cast.framework.messages.HlsSegmentFormat.FMP4;
-        req.media.hlsVideoSegmentFormat = cast.framework.messages.HlsSegmentFormat.FMP4;
+        req.media.hlsVideoSegmentFormat = (cast.framework.messages.HlsVideoSegmentFormat && cast.framework.messages.HlsVideoSegmentFormat.FMP4) || 'fmp4';
       }
+      const cd = req?.media?.customData || {};
+      activeCustomData = {
+        startOffsetSec: Number(cd.startOffsetSec || 0),
+        durationSec: Number(cd.durationSec || req?.media?.duration || 0),
+        isTranscoded: Boolean(cd.isTranscoded)
+      };
       const md = req?.media?.metadata || {};
       const img = Array.isArray(md.images) && md.images[0]?.url ? md.images[0].url : '';
       if (md.title || img) {
@@ -1040,7 +1059,8 @@
         };
         preparePauseOverlayAssets(lastMediaMeta);
       }
-      pendingFreshStart = Number(req?.currentTime || 0) <= 1;
+      // Never snap-seek to 0 on chunked transcoded streams (unseekable fMP4 or non-zero startOffsetSec)
+      pendingFreshStart = Number(req?.currentTime || 0) <= 1 && !activeCustomData.isTranscoded && activeCustomData.startOffsetSec <= 1;
       didResetFreshStart = false;
       inSuggestionsOverlay = false;
       wasPaused = false;
@@ -1113,6 +1133,10 @@
     });
 
     playerManager.addEventListener(cast.framework.events.EventType.PLAYING, () => {
+      if (errorOverlayTimer) {
+        clearTimeout(errorOverlayTimer);
+        errorOverlayTimer = null;
+      }
       revealVideoOnPlaybackStart();
       if (wasPaused || pauseOverlayEl.classList.contains('visible')) {
         wasPaused = false;
@@ -1142,7 +1166,7 @@
     });
 
     playerManager.addEventListener(cast.framework.events.EventType.SEEKED, () => {
-      const cur = Number(playerManager.getCurrentTimeSec() || 0);
+      const cur = Number(playerManager.getCurrentTimeSec() || 0) + Number(activeCustomData.startOffsetSec || 0);
       if (cur > 0 && !uiOverlay.classList.contains('visible')) {
         flashActionHud(`<span>${fmtClockSec(cur)}</span>`, { durationMs: 1100 });
       }
@@ -1157,13 +1181,19 @@
       wasPaused = false;
       hidePauseOverlay();
       const errDetail = ev?.detailedErrorCode ? ` (código ${ev.detailedErrorCode})` : '';
-      renderOverlay({
-        mode: 'loading',
-        badge: 'Error de reproducción',
-        title: lastMediaMeta.title || 'No se pudo cargar el video',
-        subtitle: `El Chromecast no pudo decodificar esta fuente${errDetail}. Probá con otra fuente o desactivá el reproductor avanzado.`,
-        poster: lastMediaMeta.poster || ''
-      });
+      console.error('[receiver] Media error:', ev?.detailedErrorCode, ev?.reason, ev?.error);
+      if (errorOverlayTimer) clearTimeout(errorOverlayTimer);
+      // Brief grace window so automatic backend transcode escalation can send a fresh LOAD seamlessly
+      errorOverlayTimer = setTimeout(() => {
+        errorOverlayTimer = null;
+        renderOverlay({
+          mode: 'loading',
+          badge: 'Error de reproducción',
+          title: lastMediaMeta.title || 'No se pudo cargar el video',
+          subtitle: `El Chromecast no pudo decodificar esta fuente${errDetail}. Probá con otra fuente o desactivá el reproductor avanzado.`,
+          poster: lastMediaMeta.poster || ''
+        });
+      }, 2500);
     });
 
     // Start Cast Receiver (we manage our own auto-close)
