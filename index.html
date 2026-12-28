@@ -810,6 +810,19 @@
       hidePauseOverlay();
     });
 
+    playerManager.addEventListener(cast.framework.events.EventType.ERROR, (ev) => {
+      wasPaused = false;
+      hidePauseOverlay();
+      const errDetail = ev?.detailedErrorCode ? ` (código ${ev.detailedErrorCode})` : '';
+      renderOverlay({
+        mode: 'loading',
+        badge: 'Error de reproducción',
+        title: lastMediaMeta.title || 'No se pudo cargar el video',
+        subtitle: `El Chromecast no pudo decodificar esta fuente${errDetail}. Probá con otra fuente o desactivá el reproductor avanzado.`,
+        poster: lastMediaMeta.poster || ''
+      });
+    });
+
     // Start Cast Receiver (we manage our own auto-close)
     const options = new cast.framework.CastReceiverOptions();
     options.customNamespaces = { [CUSTOM_NS]: cast.framework.system.MessageType.JSON };
