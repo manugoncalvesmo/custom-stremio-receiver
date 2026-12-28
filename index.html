@@ -3,27 +3,29 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Custom Stremio Receiver</title>
+  <title>TV Casa Receiver</title>
   <script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
       width: 100vw; height: 100vh; overflow: hidden;
-      background: #0D0D0F; color: #F2F2F4;
+      background: #0B0B0D; color: #F2F2F4;
       font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
     }
 
-    /* Official Google Cast Media Player */
+    /* Official Google Cast Media Player (pure Obsidian carbon, zero blue tint) */
     cast-media-player {
       position: fixed;
       inset: 0;
       width: 100vw;
       height: 100vh;
-      --background-color: #0D0D0F;
-      --splash-color: #0D0D0F;
+      --background-color: #0B0B0D;
+      --splash-color: #0B0B0D;
       --theme-hue: 46;
       --progress-color: #D4B44A;
       --buffering-color: #E0C25C;
+      --watermark-image: none;
+      --playback-logo-image: none;
       z-index: 1;
       transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), border-radius 0.6s ease;
     }
@@ -35,39 +37,41 @@
       transform: translate(-25vw, -22vh) scale(0.42);
       border-radius: 22px;
       overflow: hidden;
-      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.8);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.85);
       z-index: 6;
     }
 
-    /* Custom Fullscreen Overlay Layer (loading, next_episode, still_watching, suggestions) */
+    /* Custom Fullscreen Overlay Layer (ready, loading, next_episode, still_watching, suggestions) */
     #uiOverlay {
       position: fixed;
       inset: 0;
-      z-index: 10;
+      z-index: 12;
       display: none;
-      background: #07070f;
+      background: #0B0B0D;
     }
     #uiOverlay.visible { display: block; }
     #uiOverlay.transparent-bg {
-      background: linear-gradient(180deg, rgba(7,7,15,0.25) 0%, rgba(7,7,15,0.88) 58%, rgba(7,7,15,0.98) 100%);
+      background: linear-gradient(180deg, rgba(11,11,13,0.22) 0%, rgba(11,11,13,0.88) 58%, rgba(11,11,13,0.98) 100%);
     }
 
     .backdrop {
       position: fixed; inset: 0;
       background-size: cover; background-position: center;
-      filter: blur(28px) brightness(0.32) saturate(1.2);
+      filter: blur(28px) brightness(0.28) saturate(1.05);
       transform: scale(1.08);
       z-index: 0;
     }
     .scrim {
       position: fixed; inset: 0;
-      background: linear-gradient(180deg, rgba(7,7,15,0.52) 0%, rgba(7,7,15,0.78) 55%, rgba(7,7,15,0.96) 100%);
+      background:
+        radial-gradient(circle at 18% 18%, rgba(212, 180, 74, 0.06), transparent 52%),
+        linear-gradient(180deg, rgba(11,11,13,0.58) 0%, rgba(11,11,13,0.84) 55%, rgba(11,11,13,0.97) 100%);
       z-index: 1;
     }
     .wrap {
       position: relative; z-index: 2;
       width: 100vw; height: 100vh;
-      padding: 40px 56px;
+      padding: 44px 60px;
       display: flex; flex-direction: column; justify-content: space-between;
     }
     .topbar {
@@ -75,22 +79,30 @@
     }
     .brand {
       display: flex; align-items: center; gap: 12px;
-      font-size: 24px; font-weight: 800; letter-spacing: 0.4px;
+      font-size: 24px; font-weight: 800; letter-spacing: -0.02em;
+      color: #F2F2F4;
     }
     .dot {
-      width: 12px; height: 12px; border-radius: 50%;
-      background: #D4B44A; box-shadow: 0 0 16px rgba(212,180,74,0.65);
+      width: 11px; height: 11px; border-radius: 50%;
+      background: #D4B44A; box-shadow: 0 0 18px rgba(212,180,74,0.6);
+    }
+    .dot.pulse {
+      animation: dotPulse 2.4s ease-in-out infinite;
+    }
+    @keyframes dotPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.55; transform: scale(0.86); }
     }
     .pill {
       padding: 10px 20px; border-radius: 999px;
-      background: rgba(22, 22, 25, 0.88);
-      border: 1px solid rgba(255,255,255,0.12);
-      font-size: 18px; font-weight: 700; color: #F2F2F4;
+      background: rgba(22, 22, 25, 0.9);
+      border: 1px solid rgba(255,255,255,0.10);
+      font-size: 17px; font-weight: 700; color: #F2F2F4;
       font-variant-numeric: tabular-nums;
     }
     .pill.accent {
-      background: rgba(212, 180, 74, 0.16);
-      border-color: rgba(212, 180, 74, 0.45);
+      background: rgba(212, 180, 74, 0.14);
+      border-color: rgba(212, 180, 74, 0.40);
       color: #D4B44A;
     }
 
@@ -99,10 +111,10 @@
       max-width: 1080px; margin: auto 0;
     }
     .poster {
-      width: 240px; height: 356px; border-radius: 20px;
+      width: 232px; height: 344px; border-radius: 18px;
       object-fit: cover; background: #161619;
-      box-shadow: 0 24px 60px rgba(0,0,0,0.72);
-      border: 1px solid rgba(255,255,255,0.14);
+      box-shadow: 0 24px 60px rgba(0,0,0,0.78);
+      border: 1px solid rgba(255,255,255,0.12);
       flex-shrink: 0;
     }
     .hero-text { min-width: 0; }
@@ -110,34 +122,34 @@
       display: inline-block; padding: 6px 14px; border-radius: 999px;
       background: rgba(212, 180, 74, 0.14); color: #D4B44A;
       border: 1px solid rgba(212, 180, 74, 0.38);
-      font-size: 15px; font-weight: 700; margin-bottom: 14px;
+      font-size: 14px; font-weight: 700; margin-bottom: 14px;
       text-transform: uppercase; letter-spacing: 0.8px;
     }
     .eyebrow.green {
-      background: rgba(92,184,116,0.16); color: #5CB874;
-      border-color: rgba(92,184,116,0.42);
+      background: rgba(92,184,116,0.15); color: #5CB874;
+      border-color: rgba(92,184,116,0.40);
     }
     .eyebrow.warn {
       background: rgba(212, 180, 74, 0.16); color: #E0C25C;
       border-color: rgba(212, 180, 74, 0.42);
     }
-    h1 { font-size: 48px; line-height: 1.1; margin-bottom: 14px; letter-spacing: -0.025em; }
-    .sub { font-size: 22px; color: #A1A1AA; line-height: 1.4; }
+    h1 { font-size: 48px; line-height: 1.1; margin-bottom: 14px; letter-spacing: -0.025em; color: #F2F2F4; }
+    .sub { font-size: 21px; color: #A1A1AA; line-height: 1.45; }
 
     .loader-row {
       margin-top: 24px; display: flex; align-items: center; gap: 16px;
     }
     .spinner {
-      width: 34px; height: 34px; border-radius: 50%;
-      border: 3.5px solid rgba(255,255,255,0.14);
+      width: 32px; height: 32px; border-radius: 50%;
+      border: 3px solid rgba(255,255,255,0.12);
       border-top-color: #D4B44A;
       animation: spin 0.9s linear infinite;
       flex-shrink: 0;
     }
     @keyframes spin { to { transform: rotate(360deg); } }
     .loader-bar {
-      width: 340px; height: 5px;
-      border-radius: 999px; background: rgba(255,255,255,0.12);
+      width: 340px; height: 4px;
+      border-radius: 999px; background: rgba(255,255,255,0.10);
       overflow: hidden;
     }
     .loader-fill {
@@ -153,9 +165,9 @@
     /* 5 Suggestions anchored along the bottom */
     .sug-header { margin-top: 20px; }
     .sug-header h1 { font-size: 42px; margin-bottom: 8px; }
-    .sug-header .sub { font-size: 20px; color: #cbd5e1; }
+    .sug-header .sub { font-size: 20px; color: #A1A1AA; }
     .sug-section-label {
-      font-size: 15px; font-weight: 700; text-transform: uppercase;
+      font-size: 14px; font-weight: 700; text-transform: uppercase;
       letter-spacing: 1px; color: #D4B44A; margin-bottom: 14px;
     }
     .sug-row {
@@ -165,12 +177,12 @@
       width: 100%;
     }
     .sug-card {
-      background: rgba(22, 22, 25, 0.88);
-      border: 1px solid rgba(255,255,255,0.10);
+      background: rgba(22, 22, 25, 0.92);
+      border: 1px solid rgba(255,255,255,0.09);
       border-radius: 16px;
       overflow: hidden;
       display: flex; flex-direction: column;
-      box-shadow: 0 14px 34px rgba(0,0,0,0.6);
+      box-shadow: 0 14px 34px rgba(0,0,0,0.68);
     }
     .sug-poster {
       width: 100%; aspect-ratio: 2 / 3;
@@ -192,27 +204,218 @@
       display: flex; justify-content: space-between; align-items: center;
     }
 
-    /* Floating Toast over Live Video */
+    /* --- Modern Pause Overlay (Artwork with fade-out to transparent + Large Center Pause Icon + Bottom HUD) --- */
+    #pauseOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+      background: linear-gradient(
+        180deg,
+        rgba(11, 11, 13, 0.56) 0%,
+        rgba(11, 11, 13, 0.34) 45%,
+        rgba(11, 11, 13, 0.88) 100%
+      );
+    }
+    #pauseOverlay.visible {
+      opacity: 1;
+    }
+    .pause-art-fade {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 46vw;
+      height: 100vh;
+      background-size: cover;
+      background-position: center 22%;
+      opacity: 0.42;
+      -webkit-mask-image: radial-gradient(ellipse 88% 85% at 14% 42%, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.45) 52%, transparent 86%);
+      mask-image: radial-gradient(ellipse 88% 85% at 14% 42%, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.45) 52%, transparent 86%);
+      transition: opacity 0.4s ease;
+    }
+    .pause-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .pause-glyph {
+      width: 108px;
+      height: 108px;
+      border-radius: 50%;
+      background: rgba(18, 18, 21, 0.72);
+      border: 2px solid rgba(212, 180, 74, 0.55);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #F2F2F4;
+      transform: scale(0.9);
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #pauseOverlay.visible .pause-glyph {
+      transform: scale(1);
+    }
+    .pause-hud-bottom {
+      position: absolute;
+      left: 56px;
+      right: 56px;
+      bottom: 42px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .pause-meta-row {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 24px;
+    }
+    .pause-title-block {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      min-width: 0;
+    }
+    .pause-mini-poster {
+      width: 58px;
+      height: 86px;
+      border-radius: 10px;
+      object-fit: cover;
+      background: #161619;
+      border: 1px solid rgba(255,255,255,0.14);
+      box-shadow: 0 10px 26px rgba(0,0,0,0.6);
+      flex-shrink: 0;
+      display: none;
+    }
+    .pause-mini-poster.has-src { display: block; }
+    .pause-title {
+      font-size: 30px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: #F2F2F4;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .pause-sub {
+      margin-top: 4px;
+      font-size: 16px;
+      color: #A1A1AA;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .pause-badge {
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(212, 180, 74, 0.14);
+      border: 1px solid rgba(212, 180, 74, 0.40);
+      color: #D4B44A;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+      flex-shrink: 0;
+    }
+    .pause-progress-wrap {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .pause-time {
+      font-size: 16px;
+      font-weight: 600;
+      color: #A1A1AA;
+      font-variant-numeric: tabular-nums;
+      min-width: 68px;
+    }
+    .pause-time.right { text-align: right; }
+    .pause-track {
+      flex: 1;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+    }
+    .pause-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: #D4B44A;
+      transition: width 0.25s linear;
+    }
+
+    /* --- Brief Center Action Flash (Resume / Seek / Buffering) --- */
+    #actionHud {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.24s ease;
+    }
+    #actionHud.show { opacity: 1; }
+    .action-hud-pill {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 18px 28px;
+      border-radius: 999px;
+      background: rgba(18, 18, 21, 0.86);
+      border: 1px solid rgba(212, 180, 74, 0.42);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65);
+      color: #F2F2F4;
+      font-size: 20px;
+      font-weight: 700;
+      transform: scale(0.92);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #actionHud.show .action-hud-pill { transform: scale(1); }
+    .action-hud-pill.icon-only {
+      width: 92px;
+      height: 92px;
+      padding: 0;
+      justify-content: center;
+    }
+
+    /* Floating Toast over Live Video (Subtitles, Audio, Status) */
     #tvToast {
       position: fixed;
-      top: 32px; right: 44px;
+      top: 34px; right: 48px;
       z-index: 30;
-      padding: 14px 22px;
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      padding: 13px 22px;
       border-radius: 14px;
-      background: rgba(22, 22, 25, 0.94);
-      border: 1px solid rgba(212, 180, 74, 0.45);
+      background: rgba(18, 18, 21, 0.94);
+      border: 1px solid rgba(212, 180, 74, 0.42);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
       color: #F2F2F4;
       font-size: 18px; font-weight: 600;
-      box-shadow: 0 14px 36px rgba(0,0,0,0.6);
+      box-shadow: 0 14px 38px rgba(0,0,0,0.7);
       opacity: 0;
       transform: translateY(-10px);
-      transition: opacity 0.35s ease, transform 0.35s ease;
+      transition: opacity 0.3s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
       pointer-events: none;
     }
     #tvToast.show {
       opacity: 1;
       transform: translateY(0);
     }
+    #tvToast svg { color: #D4B44A; flex-shrink: 0; }
   </style>
 </head>
 <body>
@@ -223,6 +426,37 @@
     <div class="scrim" id="scrim"></div>
     <div class="wrap" id="root"></div>
   </div>
+
+  <div id="pauseOverlay">
+    <div class="pause-art-fade" id="pauseArtFade"></div>
+    <div class="pause-center">
+      <div class="pause-glyph">
+        <svg width="42" height="42" viewBox="0 0 24 24" fill="currentColor" stroke="none">
+          <rect x="6" y="4" width="4.2" height="16" rx="1.6"></rect>
+          <rect x="13.8" y="4" width="4.2" height="16" rx="1.6"></rect>
+        </svg>
+      </div>
+    </div>
+    <div class="pause-hud-bottom">
+      <div class="pause-meta-row">
+        <div class="pause-title-block">
+          <img class="pause-mini-poster" id="pauseMiniPoster" alt="" />
+          <div style="min-width:0;">
+            <div class="pause-title" id="pauseTitle">Reproduciendo</div>
+            <div class="pause-sub" id="pauseSub"></div>
+          </div>
+        </div>
+        <span class="pause-badge">Pausado</span>
+      </div>
+      <div class="pause-progress-wrap" id="pauseProgressWrap">
+        <span class="pause-time" id="pauseCurTime">0:00</span>
+        <div class="pause-track"><div class="pause-fill" id="pauseFill"></div></div>
+        <span class="pause-time right" id="pauseDurTime">0:00</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="actionHud"><div class="action-hud-pill" id="actionHudPill"></div></div>
 
   <div id="tvToast"></div>
 
@@ -237,12 +471,42 @@
     const scrimEl = document.getElementById('scrim');
     const rootEl = document.getElementById('root');
     const toastEl = document.getElementById('tvToast');
+    const pauseOverlayEl = document.getElementById('pauseOverlay');
+    const pauseArtFadeEl = document.getElementById('pauseArtFade');
+    const pauseMiniPosterEl = document.getElementById('pauseMiniPoster');
+    const pauseTitleEl = document.getElementById('pauseTitle');
+    const pauseSubEl = document.getElementById('pauseSub');
+    const pauseCurTimeEl = document.getElementById('pauseCurTime');
+    const pauseDurTimeEl = document.getElementById('pauseDurTime');
+    const pauseFillEl = document.getElementById('pauseFill');
+    const pauseProgressWrapEl = document.getElementById('pauseProgressWrap');
+    const actionHudEl = document.getElementById('actionHud');
+    const actionHudPillEl = document.getElementById('actionHudPill');
 
     let currentState = null;
+    let lastMediaMeta = { title: '', subtitle: '', poster: '' };
     let toastTimer = null;
+    let actionHudTimer = null;
+    let wasPaused = false;
+
+    const ICONS = {
+      play: '<svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="6,4 20,12 6,20"></polygon></svg>',
+      subtitles: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M7 13h4m4 0h2M7 16h2m4 0h4"/></svg>',
+      volume: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>',
+      info: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>'
+    };
 
     function esc(s) {
       return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    function fmtClockSec(sec) {
+      const s = Math.max(0, Math.floor(Number(sec || 0)));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const r = s % 60;
+      if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+      return `${m}:${String(r).padStart(2, '0')}`;
     }
 
     function fmtCountdown(sec) {
@@ -255,12 +519,66 @@
       return `${s}s`;
     }
 
-    function showToast(text, durationMs = 4500) {
+    function showToast(text, durationMs = 4000, iconKey = 'info') {
       if (!text) return;
-      toastEl.textContent = text;
+      const svg = ICONS[iconKey] || ICONS.info;
+      toastEl.innerHTML = `${svg}<span>${esc(text)}</span>`;
       toastEl.classList.add('show');
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => toastEl.classList.remove('show'), durationMs);
+    }
+
+    function flashActionHud(html, { durationMs = 850, iconOnly = false } = {}) {
+      actionHudPillEl.className = `action-hud-pill${iconOnly ? ' icon-only' : ''}`;
+      actionHudPillEl.innerHTML = html;
+      actionHudEl.classList.add('show');
+      clearTimeout(actionHudTimer);
+      actionHudTimer = setTimeout(() => actionHudEl.classList.remove('show'), durationMs);
+    }
+
+    function syncPauseOverlayMeta() {
+      const mi = playerManager.getMediaInformation();
+      const md = mi?.metadata || {};
+      const title = md.title || lastMediaMeta.title || 'Reproduciendo';
+      const subtitle = md.subtitle || lastMediaMeta.subtitle || '';
+      const poster = (Array.isArray(md.images) && md.images[0]?.url) || lastMediaMeta.poster || '';
+
+      pauseTitleEl.textContent = title;
+      pauseSubEl.textContent = subtitle;
+      pauseSubEl.style.display = subtitle ? 'block' : 'none';
+
+      if (poster) {
+        pauseArtFadeEl.style.backgroundImage = `url('${poster}')`;
+        pauseArtFadeEl.style.display = 'block';
+        pauseMiniPosterEl.src = poster;
+        pauseMiniPosterEl.classList.add('has-src');
+      } else {
+        pauseArtFadeEl.style.backgroundImage = 'none';
+        pauseArtFadeEl.style.display = 'none';
+        pauseMiniPosterEl.classList.remove('has-src');
+      }
+
+      const cur = Number(playerManager.getCurrentTimeSec() || 0);
+      const dur = Number(playerManager.getDurationSec() || mi?.duration || 0);
+      if (Number.isFinite(dur) && dur > 5) {
+        pauseProgressWrapEl.style.display = 'flex';
+        pauseCurTimeEl.textContent = fmtClockSec(cur);
+        pauseDurTimeEl.textContent = fmtClockSec(dur);
+        const pct = Math.max(0, Math.min(100, (cur / dur) * 100));
+        pauseFillEl.style.width = `${pct.toFixed(2)}%`;
+      } else {
+        pauseProgressWrapEl.style.display = 'none';
+      }
+    }
+
+    function showPauseOverlay() {
+      if (uiOverlay.classList.contains('visible')) return;
+      syncPauseOverlayMeta();
+      pauseOverlayEl.classList.add('visible');
+    }
+
+    function hidePauseOverlay() {
+      pauseOverlayEl.classList.remove('visible');
     }
 
     function hideOverlay() {
@@ -273,33 +591,41 @@
       currentState = st;
       const mode = st.mode || 'loading';
 
+      if (st.title || st.poster) {
+        lastMediaMeta = {
+          title: st.title || lastMediaMeta.title,
+          subtitle: st.subtitle || lastMediaMeta.subtitle,
+          poster: st.poster || st.backdrop || lastMediaMeta.poster
+        };
+      }
+
       if (mode === 'clear') {
         hideOverlay();
         return;
       }
 
       if (mode === 'toast') {
-        showToast(st.text || st.message, st.durationMs || 4500);
+        showToast(st.text || st.message, st.durationMs || 4000, st.icon || 'info');
         return;
       }
 
+      hidePauseOverlay();
       const isPip = Boolean(st.pip);
       uiOverlay.classList.add('visible');
       uiOverlay.classList.toggle('transparent-bg', isPip);
       mediaPlayerEl.classList.toggle('pip-mode', isPip);
       mediaPlayerEl.classList.toggle('hidden-player', !isPip);
 
-      backdropEl.style.display = isPip ? 'none' : 'block';
+      const hasBgImg = !isPip && mode !== 'ready' && Boolean(st.backdrop || st.poster);
+      backdropEl.style.display = hasBgImg ? 'block' : 'none';
+      backdropEl.style.backgroundImage = hasBgImg ? `url('${st.backdrop || st.poster}')` : 'none';
       scrimEl.style.display = isPip ? 'none' : 'block';
-      if (!isPip && (st.backdrop || st.poster)) {
-        backdropEl.style.backgroundImage = `url('${st.backdrop || st.poster}')`;
-      }
 
       if (mode === 'suggestions') {
         const items = (st.suggestions || []).slice(0, 5);
         rootEl.innerHTML = `
           <div class="topbar">
-            <div class="brand"><span class="dot"></span> Custom Stremio</div>
+            <div class="brand"><span class="dot"></span> TV Casa</div>
             <div class="pill accent" id="tvCountdown">Liberando TV en --</div>
           </div>
           <div class="sug-header" style="${isPip ? 'margin-left:46vw;margin-top:0;' : ''}">
@@ -328,26 +654,26 @@
       } else if (mode === 'next_episode') {
         rootEl.innerHTML = `
           <div class="topbar">
-            <div class="brand"><span class="dot"></span> Custom Stremio</div>
+            <div class="brand"><span class="dot"></span> TV Casa</div>
             <div class="pill accent" id="tvCountdown">Comenzando en --</div>
           </div>
           <div class="hero">
             ${st.poster ? `<img class="poster" src="${esc(st.poster)}" alt="" />` : ''}
             <div class="hero-text">
-              <div class="eyebrow ${st.preloaded ? 'green' : ''}">${st.preloaded ? '⚡ Precargado 100% local' : 'Siguiente episodio'}</div>
+              <div class="eyebrow ${st.preloaded ? 'green' : ''}">${st.preloaded ? 'Precargado 100% local' : 'Siguiente episodio'}</div>
               <h1>${esc(st.title || 'Próximo episodio')}</h1>
               <p class="sub">${esc(st.subtitle || 'Preparando reproducción automática...')}</p>
             </div>
           </div>
           <div class="footer-note">
-            <span>Podés cancelar o cambiar opciones desde tu celular</span>
+            <span>Podés cancelar o cambiar opciones desde tu dispositivo</span>
             <span id="tvClock"></span>
           </div>
         `;
       } else if (mode === 'still_watching') {
         rootEl.innerHTML = `
           <div class="topbar">
-            <div class="brand"><span class="dot"></span> Custom Stremio</div>
+            <div class="brand"><span class="dot"></span> TV Casa</div>
             <div class="pill" id="tvCountdown">Liberando TV en --</div>
           </div>
           <div class="hero">
@@ -355,7 +681,7 @@
             <div class="hero-text">
               <div class="eyebrow warn">Pausa automática</div>
               <h1>¿Seguís viendo?</h1>
-              <p class="sub">${esc(st.subtitle || 'Confirmá desde tu celular para continuar con el próximo episodio.')}</p>
+              <p class="sub">${esc(st.subtitle || 'Confirmá desde tu dispositivo para continuar con el próximo episodio.')}</p>
             </div>
           </div>
           <div class="footer-note">
@@ -366,12 +692,12 @@
       } else if (mode === 'ready') {
         rootEl.innerHTML = `
           <div class="topbar">
-            <div class="brand"><span class="dot"></span> TV Casa</div>
+            <div class="brand"><span class="dot pulse"></span> TV Casa</div>
             <div class="pill accent">${esc(st.deviceName || 'Chromecast')}</div>
           </div>
-          <div class="hero" style="flex-direction:column;align-items:flex-start;gap:16px;">
+          <div class="hero" style="flex-direction:column;align-items:flex-start;gap:14px;">
             <div class="eyebrow green">Conectado</div>
-            <h1 style="font-size:52px;letter-spacing:-0.025em;">${esc(st.title || 'Listo para transmitir')}</h1>
+            <h1 style="font-size:54px;letter-spacing:-0.025em;">${esc(st.title || 'Listo para transmitir')}</h1>
             <p class="sub" style="font-size:22px;max-width:740px;">${esc(st.subtitle || 'Elegí una película, serie o canal desde tu dispositivo para empezar a reproducir al instante.')}</p>
           </div>
           <div class="footer-note">
@@ -383,7 +709,7 @@
         // loading
         rootEl.innerHTML = `
           <div class="topbar">
-            <div class="brand"><span class="dot"></span> Custom Stremio</div>
+            <div class="brand"><span class="dot"></span> TV Casa</div>
             <div class="pill">${esc(st.deviceName || 'Chromecast')}</div>
           </div>
           <div class="hero">
@@ -399,7 +725,7 @@
             </div>
           </div>
           <div class="footer-note">
-            <span>Custom Stremio Homelab</span>
+            <span>TV Casa Homelab</span>
             <span id="tvClock"></span>
           </div>
         `;
@@ -417,6 +743,9 @@
         const prefix = currentState.mode === 'next_episode' ? 'Comenzando en ' : 'Liberando TV en ';
         cdEl.textContent = `${prefix}${fmtCountdown(remSec)}`;
       }
+      if (pauseOverlayEl.classList.contains('visible')) {
+        syncPauseOverlayMeta();
+      }
     }
     setInterval(updateTimers, 500);
 
@@ -426,14 +755,44 @@
       if (data) renderOverlay(data);
     });
 
-    // When native media starts playing in CAF, hide full overlay automatically
+    // Playback lifecycle hooks for smooth Obsidian HUD & Pause overlay
     playerManager.addEventListener(cast.framework.events.EventType.PLAYING, () => {
       if (currentState && (currentState.mode === 'loading' || currentState.mode === 'ready')) {
         hideOverlay();
       }
+      if (wasPaused) {
+        wasPaused = false;
+        hidePauseOverlay();
+        flashActionHud(ICONS.play, { durationMs: 650, iconOnly: true });
+      } else {
+        hidePauseOverlay();
+      }
     });
 
-    // Start Cast Receiver with idle timeout of 5 minutes (we manage our own auto-close)
+    playerManager.addEventListener(cast.framework.events.EventType.PAUSE, () => {
+      wasPaused = true;
+      showPauseOverlay();
+    });
+
+    playerManager.addEventListener(cast.framework.events.EventType.BUFFERING, (e) => {
+      if (e?.isBuffering && !uiOverlay.classList.contains('visible') && !wasPaused) {
+        flashActionHud('<div class="spinner" style="width:24px;height:24px;border-width:2.5px;"></div><span>Cargando...</span>', { durationMs: 2200 });
+      }
+    });
+
+    playerManager.addEventListener(cast.framework.events.EventType.SEEKED, () => {
+      const cur = Number(playerManager.getCurrentTimeSec() || 0);
+      if (cur > 0 && !uiOverlay.classList.contains('visible')) {
+        flashActionHud(`<span>${fmtClockSec(cur)}</span>`, { durationMs: 1100 });
+      }
+    });
+
+    playerManager.addEventListener(cast.framework.events.EventType.MEDIA_FINISHED, () => {
+      wasPaused = false;
+      hidePauseOverlay();
+    });
+
+    // Start Cast Receiver (we manage our own auto-close)
     const options = new cast.framework.CastReceiverOptions();
     options.customNamespaces = { [CUSTOM_NS]: cast.framework.system.MessageType.JSON };
     options.disableIdleTimeout = true;
