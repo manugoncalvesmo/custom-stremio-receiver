@@ -676,13 +676,18 @@
       const mi = playerManager.getMediaInformation();
       const cd = mi?.customData || activeCustomData || {};
       const offsetSec = Number(cd.startOffsetSec || 0);
-      const knownDur = Number(cd.durationSec || mi?.duration || 0);
+      const isTranscoded = Boolean(cd.isTranscoded);
+      const knownDur = Number(activeCustomData?.durationSec || cd.durationSec || mi?.duration || 0);
       const rawCur = Number(playerManager.getCurrentTimeSec() || 0);
       const rawDur = Number(playerManager.getDurationSec() || 0);
       const cur = Math.max(0, rawCur + offsetSec);
-      const dur = Number.isFinite(knownDur) && knownDur > 5
-        ? Math.max(knownDur, Number.isFinite(rawDur) ? rawDur : 0)
-        : (Number.isFinite(rawDur) ? rawDur : 0);
+      // On chunked fMP4 transcoded streams, rawDur is only the buffered window (~10s growing);
+      // never display that fake partial duration if knownDur isn't known yet.
+      const dur = isTranscoded
+        ? (Number.isFinite(knownDur) && knownDur > 5 ? Math.max(knownDur, Number.isFinite(rawDur) ? rawDur : 0) : 0)
+        : (Number.isFinite(knownDur) && knownDur > 5
+          ? Math.max(knownDur, Number.isFinite(rawDur) ? rawDur : 0)
+          : (Number.isFinite(rawDur) ? rawDur : 0));
       if (Number.isFinite(dur) && dur > 5) {
         pauseProgressWrapEl.style.display = 'flex';
         pauseCurTimeEl.textContent = fmtClockSec(Math.min(cur, dur));
@@ -814,6 +819,20 @@
       if (mode === 'preload_suggestions') {
         // Silently pre-render DOM & pre-decode all 5 posters in background while video is playing
         prepareSuggestionsLayer(st);
+        return;
+      }
+
+      if (mode === 'update_duration') {
+        const d = Number(st.durationSec || 0);
+        if (d > 5) {
+          activeCustomData.durationSec = d;
+          if (Number.isFinite(Number(st.startOffsetSec))) {
+            activeCustomData.startOffsetSec = Number(st.startOffsetSec);
+          }
+          if (pauseOverlayEl.classList.contains('visible')) {
+            syncPauseProgressOnly();
+          }
+        }
         return;
       }
 
