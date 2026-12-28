@@ -423,6 +423,38 @@
       transform: translateY(0);
     }
     #tvToast svg { color: #D4B44A; flex-shrink: 0; }
+
+    /* Dedicated Pre-Rendered GPU-Composited Suggestions Layer (Zero chunk-by-chunk loading) */
+    #suggestionsLayer {
+      position: fixed;
+      inset: 0;
+      z-index: 16;
+      background: #0B0B0D;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      will-change: opacity;
+      transform: translateZ(0);
+      transition: opacity 0.16s ease-out, visibility 0s linear 0.16s;
+    }
+    #suggestionsLayer.visible {
+      opacity: 1;
+      visibility: visible;
+      transition: opacity 0.22s ease-out, visibility 0s linear 0s;
+    }
+    #suggestionsLayer .sug-bg-art {
+      position: fixed;
+      inset: 0;
+      background-size: cover;
+      background-position: center;
+      opacity: 0.20;
+      transform: scale(1.04) translateZ(0);
+      z-index: 0;
+    }
+    #suggestionsLayer .sug-card {
+      background: #161619;
+      border: 1px solid rgba(255,255,255,0.10);
+    }
   </style>
 </head>
 <body>
@@ -432,6 +464,12 @@
     <div class="backdrop" id="backdrop"></div>
     <div class="scrim" id="scrim"></div>
     <div class="wrap" id="root"></div>
+  </div>
+
+  <div id="suggestionsLayer">
+    <div class="sug-bg-art" id="sugBackdrop"></div>
+    <div class="scrim"></div>
+    <div class="wrap" id="sugRoot"></div>
   </div>
 
   <div id="pauseOverlay">
@@ -474,6 +512,9 @@
     const backdropEl = document.getElementById('backdrop');
     const scrimEl = document.getElementById('scrim');
     const rootEl = document.getElementById('root');
+    const suggestionsLayerEl = document.getElementById('suggestionsLayer');
+    const sugBackdropEl = document.getElementById('sugBackdrop');
+    const sugRootEl = document.getElementById('sugRoot');
     const toastEl = document.getElementById('tvToast');
     const pauseOverlayEl = document.getElementById('pauseOverlay');
     const pauseArtFadeEl = document.getElementById('pauseArtFade');
@@ -655,11 +696,90 @@
     function hideOverlay() {
       currentState = null;
       uiOverlay.classList.remove('visible', 'transparent-bg');
+      suggestionsLayerEl.classList.remove('visible');
       mediaPlayerEl.classList.remove('pip-mode', 'hidden-player');
+    }
+
+    let preparedSuggestionsKey = '';
+    let preparedSuggestionsPromise = null;
+
+    function decodeImageUrl(url) {
+      if (!url) return Promise.resolve();
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.decoding = 'async';
+        const done = () => resolve();
+        const t = setTimeout(done, 2500);
+        img.onload = () => {
+          clearTimeout(t);
+          if (typeof img.decode === 'function') {
+            img.decode().catch(() => {}).finally(done);
+          } else {
+            done();
+          }
+        };
+        img.onerror = () => { clearTimeout(t); done(); };
+        img.src = url;
+      });
+    }
+
+    function prepareSuggestionsLayer(st) {
+      const items = (st.suggestions || []).slice(0, 5);
+      const key = `${st.heading || ''}|${st.subtitle || ''}|${items.map((m) => m.id || m.name).join(',')}`;
+      if (key === preparedSuggestionsKey && preparedSuggestionsPromise) {
+        return preparedSuggestionsPromise;
+      }
+      preparedSuggestionsKey = key;
+      const bgUrl = upgradeHiResArt(st.backdrop || st.poster || '');
+      if (bgUrl) {
+        sugBackdropEl.style.backgroundImage = `url('${bgUrl}')`;
+        sugBackdropEl.style.display = 'block';
+      } else {
+        sugBackdropEl.style.backgroundImage = 'none';
+        sugBackdropEl.style.display = 'none';
+      }
+
+      sugRootEl.innerHTML = `
+        <div class="topbar">
+          <div class="brand"><span class="dot"></span> TV Casa</div>
+        </div>
+        <div class="sug-header">
+          <div class="eyebrow">Fin de reproducción</div>
+          <h1>${esc(st.heading || '¿Qué vemos ahora?')}</h1>
+          <p class="sub">${esc(st.subtitle || 'Elegí tu próxima película o serie desde tu dispositivo.')}</p>
+        </div>
+        <div>
+          <div class="sug-section-label">Sugerencias para vos</div>
+          <div class="sug-row">
+            ${items.map((m) => `
+              <div class="sug-card">
+                ${m.poster ? `<img class="sug-poster" decoding="async" src="${esc(m.poster)}" alt="" />` : '<div class="sug-poster"></div>'}
+                <div class="sug-body">
+                  <div class="sug-title">${esc(m.name || m.title)}</div>
+                  <div class="sug-meta">
+                    <span>${esc(m.releaseInfo || '')}</span>
+                    ${m.imdbRating ? `<span class="sug-rating">★ ${esc(m.imdbRating)}</span>` : ''}
+                  </div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+
+      const urls = [bgUrl, ...items.map((m) => m.poster)].filter(Boolean);
+      preparedSuggestionsPromise = Promise.allSettled(urls.map(decodeImageUrl));
+      return preparedSuggestionsPromise;
     }
 
     function renderOverlay(st) {
       const mode = st.mode || 'loading';
+
+      if (mode === 'preload_suggestions') {
+        // Silently pre-render DOM & pre-decode all 5 posters in background while video is playing
+        prepareSuggestionsLayer(st);
+        return;
+      }
 
       if (mode === 'pause_ui') {
         wasPaused = true;
@@ -723,7 +843,25 @@
         return;
       }
 
+      if (mode === 'suggestions') {
+        currentState = st;
+        wasPaused = false;
+        hidePauseOverlay();
+        uiOverlay.classList.remove('visible', 'transparent-bg');
+        try { playerManager.stop(); } catch {}
+        mediaPlayerEl.classList.add('hidden-player');
+        mediaPlayerEl.classList.remove('pip-mode');
+
+        const prep = prepareSuggestionsLayer(st);
+        Promise.race([prep, new Promise((r) => setTimeout(r, 1400))]).then(() => {
+          if (currentState !== st) return;
+          suggestionsLayerEl.classList.add('visible');
+        });
+        return;
+      }
+
       currentState = st;
+      suggestionsLayerEl.classList.remove('visible');
       hidePauseOverlay();
       const isPip = Boolean(st.pip);
       uiOverlay.classList.add('visible');
@@ -736,37 +874,7 @@
       backdropEl.style.backgroundImage = hasBgImg ? `url('${st.backdrop || st.poster}')` : 'none';
       scrimEl.style.display = isPip ? 'none' : 'block';
 
-      if (mode === 'suggestions') {
-        const items = (st.suggestions || []).slice(0, 5);
-        rootEl.innerHTML = `
-          <div class="topbar">
-            <div class="brand"><span class="dot"></span> TV Casa</div>
-            <div class="pill accent" id="tvCountdown">Liberando TV en --</div>
-          </div>
-          <div class="sug-header" style="${isPip ? 'margin-left:46vw;margin-top:0;' : ''}">
-            <div class="eyebrow">Créditos detectados · Fin de reproducción</div>
-            <h1>${esc(st.heading || '¿Qué vemos ahora?')}</h1>
-            <p class="sub">${esc(st.subtitle || 'Elegí tu próxima película o serie desde el celular.')}</p>
-          </div>
-          <div>
-            <div class="sug-section-label">Sugerencias para vos</div>
-            <div class="sug-row">
-              ${items.map((m) => `
-                <div class="sug-card">
-                  ${m.poster ? `<img class="sug-poster" src="${esc(m.poster)}" alt="" />` : '<div class="sug-poster"></div>'}
-                  <div class="sug-body">
-                    <div class="sug-title">${esc(m.name || m.title)}</div>
-                    <div class="sug-meta">
-                      <span>${esc(m.releaseInfo || '')}</span>
-                      ${m.imdbRating ? `<span class="sug-rating">★ ${esc(m.imdbRating)}</span>` : ''}
-                    </div>
-                  </div>
-                </div>
-              `).join('')}
-            </div>
-          </div>
-        `;
-      } else if (mode === 'next_episode') {
+      if (mode === 'next_episode') {
         rootEl.innerHTML = `
           <div class="topbar">
             <div class="brand"><span class="dot"></span> TV Casa</div>
@@ -884,6 +992,7 @@
       }
       wasPaused = false;
       hidePauseOverlay();
+      suggestionsLayerEl.classList.remove('visible');
       return req;
     });
 
