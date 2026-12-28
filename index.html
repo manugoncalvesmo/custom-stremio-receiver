@@ -539,12 +539,28 @@
       actionHudTimer = setTimeout(() => actionHudEl.classList.remove('show'), durationMs);
     }
 
+    function upgradeHiResArt(url) {
+      let u = String(url || '').trim();
+      if (!u) return '';
+      u = u.replace(/(https?:\/\/image\.tmdb\.org\/t\/p\/)(?:w185|w300|w342|w500|w780)(\/)/i, '$1w1280$2');
+      if (/images\.metahub\.space\/poster\/(small|medium|large)\//i.test(u)) {
+        return u.replace(/\/poster\/(small|medium|large)\//i, '/background/large/');
+      }
+      if (/images\.metahub\.space\/background\/(small|medium)\//i.test(u)) {
+        return u.replace(/\/background\/(small|medium)\//i, '/background/large/');
+      }
+      return u;
+    }
+
     function syncPauseOverlayMeta() {
       const mi = playerManager.getMediaInformation();
       const md = mi?.metadata || {};
       const title = md.title || lastMediaMeta.title || 'Reproduciendo';
       const subtitle = md.subtitle || lastMediaMeta.subtitle || '';
-      const poster = (Array.isArray(md.images) && md.images[0]?.url) || lastMediaMeta.poster || '';
+      const rawPoster = (Array.isArray(md.images) && md.images[0]?.url) || lastMediaMeta.poster || '';
+      const hiRes = upgradeHiResArt(rawPoster);
+      const fallbackPoster = rawPoster.replace(/\/poster\/(small|medium)\//i, '/poster/large/');
+      const layers = [hiRes, fallbackPoster].filter(Boolean).map((u) => `url('${u}')`).join(', ');
 
       pauseEyebrowEl.textContent = subtitle && /^T\d+E\d+/i.test(subtitle) ? `${subtitle} · Pausado` : 'Pausado';
       pauseTitleEl.textContent = title;
@@ -552,8 +568,8 @@
       pauseSubEl.style.display = pauseSubEl.textContent ? 'block' : 'none';
       pauseMetaLineEl.style.display = pauseMetaLineEl.textContent ? 'block' : 'none';
 
-      if (poster) {
-        pauseArtFadeEl.style.backgroundImage = `url('${poster}')`;
+      if (layers) {
+        pauseArtFadeEl.style.backgroundImage = layers;
         pauseArtFadeEl.style.display = 'block';
       } else {
         pauseArtFadeEl.style.backgroundImage = 'none';
