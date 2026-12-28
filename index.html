@@ -534,6 +534,9 @@
     let toastTimer = null;
     let actionHudTimer = null;
     let wasPaused = false;
+    let inSuggestionsOverlay = false;
+    let pendingFreshStart = false;
+    let didResetFreshStart = false;
 
     const ICONS = {
       play: '<svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="6,4 20,12 6,20"></polygon></svg>',
@@ -683,7 +686,7 @@
     }
 
     function showPauseOverlay() {
-      if (uiOverlay.classList.contains('visible')) return;
+      if (inSuggestionsOverlay || suggestionsLayerEl.classList.contains('visible') || uiOverlay.classList.contains('visible')) return;
       preparePauseOverlayAssets();
       syncPauseProgressOnly();
       pauseOverlayEl.classList.add('visible');
@@ -695,9 +698,28 @@
 
     function hideOverlay() {
       currentState = null;
+      inSuggestionsOverlay = false;
       uiOverlay.classList.remove('visible', 'transparent-bg');
       suggestionsLayerEl.classList.remove('visible');
       mediaPlayerEl.classList.remove('pip-mode', 'hidden-player');
+    }
+
+    function revealVideoOnPlaybackStart() {
+      const showingLoader = Boolean(
+        uiOverlay.classList.contains('visible')
+        && (!currentState || currentState.mode === 'loading' || currentState.mode === 'ready')
+      );
+      if (showingLoader) {
+        // If starting from 0:00 and CAF buffered/advanced a few seconds while loading overlay was up,
+        // snap cleanly back to 0:00 once so playback visibly starts right at the beginning!
+        const cur = Number(playerManager.getCurrentTimeSec() || 0);
+        if (pendingFreshStart && !didResetFreshStart && cur > 1.2 && cur < 18) {
+          didResetFreshStart = true;
+          try { playerManager.seek(0); } catch {}
+        }
+        pendingFreshStart = false;
+        hideOverlay();
+      }
     }
 
     let preparedSuggestionsKey = '';
@@ -811,6 +833,20 @@
         preparePauseOverlayAssets(lastMediaMeta);
       }
 
+      if (mode === 'dismiss_suggestions') {
+        inSuggestionsOverlay = false;
+        currentState = null;
+        wasPaused = false;
+        hidePauseOverlay();
+        uiOverlay.classList.remove('visible', 'transparent-bg');
+        suggestionsLayerEl.classList.remove('visible');
+        mediaPlayerEl.classList.remove('pip-mode', 'hidden-player');
+        if (st.resume) {
+          try { playerManager.play(); } catch {}
+        }
+        return;
+      }
+
       if (mode === 'clear') {
         hideOverlay();
         return;
@@ -850,10 +886,13 @@
 
       if (mode === 'suggestions') {
         currentState = st;
+        inSuggestionsOverlay = true;
         wasPaused = false;
         hidePauseOverlay();
         uiOverlay.classList.remove('visible', 'transparent-bg');
-        try { playerManager.stop(); } catch {}
+        // Pause playback (do NOT stop!) so credits stop immediately while staying seekable/resumable
+        // if the user rewinds or clicks "Cancelar" to keep watching credits!
+        try { playerManager.pause(); } catch {}
         mediaPlayerEl.classList.add('hidden-player');
         mediaPlayerEl.classList.remove('pip-mode');
 
@@ -866,6 +905,7 @@
       }
 
       currentState = st;
+      inSuggestionsOverlay = false;
       suggestionsLayerEl.classList.remove('visible');
       hidePauseOverlay();
       const isPip = Boolean(st.pip);
@@ -983,7 +1023,7 @@
       if (data) renderOverlay(data);
     });
 
-    // Zero-latency interceptors: fire BEFORE CAF even executes LOAD/PAUSE/PLAY!
+    // Zero-latency interceptors: fire BEFORE CAF even executes LOAD/PAUSE/PLAY/SEEK!
     playerManager.setMessageInterceptor(cast.framework.messages.MessageType.LOAD, (req) => {
       const md = req?.media?.metadata || {};
       const img = Array.isArray(md.images) && md.images[0]?.url ? md.images[0].url : '';
@@ -995,6 +1035,9 @@
         };
         preparePauseOverlayAssets(lastMediaMeta);
       }
+      pendingFreshStart = Number(req?.currentTime || 0) <= 1;
+      didResetFreshStart = false;
+      inSuggestionsOverlay = false;
       wasPaused = false;
       hidePauseOverlay();
       suggestionsLayerEl.classList.remove('visible');
@@ -1002,18 +1045,42 @@
     });
 
     playerManager.setMessageInterceptor(cast.framework.messages.MessageType.PAUSE, (req) => {
+      if (inSuggestionsOverlay || suggestionsLayerEl.classList.contains('visible')) return req;
       wasPaused = true;
       showPauseOverlay();
       return req;
     });
 
     playerManager.setMessageInterceptor(cast.framework.messages.MessageType.PLAY, (req) => {
+      if (inSuggestionsOverlay || suggestionsLayerEl.classList.contains('visible')) {
+        inSuggestionsOverlay = false;
+        currentState = null;
+        suggestionsLayerEl.classList.remove('visible');
+        mediaPlayerEl.classList.remove('hidden-player', 'pip-mode');
+        wasPaused = false;
+        hidePauseOverlay();
+        return req;
+      }
       if (wasPaused || pauseOverlayEl.classList.contains('visible')) {
         wasPaused = false;
         hidePauseOverlay();
         flashActionHud(ICONS.play, { durationMs: 520, iconOnly: true });
       } else {
         hidePauseOverlay();
+      }
+      return req;
+    });
+
+    playerManager.setMessageInterceptor(cast.framework.messages.MessageType.SEEK, (req) => {
+      pendingFreshStart = false;
+      if (inSuggestionsOverlay || suggestionsLayerEl.classList.contains('visible')) {
+        inSuggestionsOverlay = false;
+        currentState = null;
+        suggestionsLayerEl.classList.remove('visible');
+        mediaPlayerEl.classList.remove('hidden-player', 'pip-mode');
+        wasPaused = false;
+        hidePauseOverlay();
+        setTimeout(() => { try { playerManager.play(); } catch {} }, 60);
       }
       return req;
     });
@@ -1024,6 +1091,13 @@
     });
 
     playerManager.addEventListener(cast.framework.events.EventType.PLAY, () => {
+      revealVideoOnPlaybackStart();
+      if (inSuggestionsOverlay || suggestionsLayerEl.classList.contains('visible')) {
+        inSuggestionsOverlay = false;
+        currentState = null;
+        suggestionsLayerEl.classList.remove('visible');
+        mediaPlayerEl.classList.remove('hidden-player', 'pip-mode');
+      }
       if (wasPaused || pauseOverlayEl.classList.contains('visible')) {
         wasPaused = false;
         hidePauseOverlay();
@@ -1034,16 +1108,24 @@
     });
 
     playerManager.addEventListener(cast.framework.events.EventType.PLAYING, () => {
-      if (currentState && (currentState.mode === 'loading' || currentState.mode === 'ready')) {
-        hideOverlay();
-      }
+      revealVideoOnPlaybackStart();
       if (wasPaused || pauseOverlayEl.classList.contains('visible')) {
         wasPaused = false;
         hidePauseOverlay();
       }
     });
 
+    playerManager.addEventListener(cast.framework.events.EventType.TIME_UPDATE, () => {
+      if (uiOverlay.classList.contains('visible') && (!currentState || currentState.mode === 'loading' || currentState.mode === 'ready')) {
+        const cur = Number(playerManager.getCurrentTimeSec() || 0);
+        if (cur > 0.05) {
+          revealVideoOnPlaybackStart();
+        }
+      }
+    });
+
     playerManager.addEventListener(cast.framework.events.EventType.PAUSE, () => {
+      if (inSuggestionsOverlay || suggestionsLayerEl.classList.contains('visible')) return;
       wasPaused = true;
       showPauseOverlay();
     });
