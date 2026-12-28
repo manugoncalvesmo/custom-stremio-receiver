@@ -1025,6 +1025,11 @@
 
     // Zero-latency interceptors: fire BEFORE CAF even executes LOAD/PAUSE/PLAY/SEEK!
     playerManager.setMessageInterceptor(cast.framework.messages.MessageType.LOAD, (req) => {
+      if (req?.media?.contentId && String(req.media.contentId).toLowerCase().includes('/hlsv2/')) {
+        req.media.contentType = 'application/x-mpegurl';
+        req.media.hlsSegmentFormat = cast.framework.messages.HlsSegmentFormat.FMP4;
+        req.media.hlsVideoSegmentFormat = cast.framework.messages.HlsSegmentFormat.FMP4;
+      }
       const md = req?.media?.metadata || {};
       const img = Array.isArray(md.images) && md.images[0]?.url ? md.images[0].url : '';
       if (md.title || img) {
