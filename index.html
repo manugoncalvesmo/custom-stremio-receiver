@@ -627,6 +627,33 @@
         return;
       }
 
+      if (mode === 'set_subtitle') {
+        try {
+          const ttm = playerManager.getTextTracksManager();
+          if (ttm) {
+            if (!st.url) {
+              ttm.setActiveByIds([]);
+            } else {
+              const track = ttm.createTrack();
+              track.trackContentType = 'text/vtt';
+              track.trackContentId = st.url;
+              track.language = st.lang || 'es';
+              track.name = st.label || 'Subtítulos';
+              track.subtype = cast.framework.messages.TextTrackType.SUBTITLES;
+              ttm.addTracks([track]);
+              ttm.setActiveByIds([track.trackId]);
+              if (st.textTrackStyle) {
+                ttm.setTextTrackStyle(st.textTrackStyle);
+              }
+            }
+          }
+          if (st.toastText) showToast(st.toastText, st.durationMs || 3500, 'subtitles');
+        } catch (err) {
+          console.warn('set_subtitle error:', err);
+        }
+        return;
+      }
+
       hidePauseOverlay();
       const isPip = Boolean(st.pip);
       uiOverlay.classList.add('visible');
