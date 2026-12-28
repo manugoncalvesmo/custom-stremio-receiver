@@ -212,12 +212,17 @@
       inset: 0;
       z-index: 20;
       opacity: 0;
+      visibility: hidden;
       pointer-events: none;
-      transition: opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: opacity;
+      transform: translateZ(0);
+      transition: opacity 0.07s ease-in, visibility 0s linear 0.07s;
       background: transparent;
     }
     #pauseOverlay.visible {
       opacity: 1;
+      visibility: visible;
+      transition: opacity 0.11s ease-out, visibility 0s linear 0s;
     }
     .pause-art-fade {
       position: absolute;
@@ -228,6 +233,8 @@
       background-size: cover;
       background-position: center 22%;
       opacity: 1;
+      will-change: transform;
+      transform: translateZ(0);
       -webkit-mask-image: linear-gradient(90deg, rgba(0,0,0,1) 0%, rgba(0,0,0,1) 56%, rgba(0,0,0,0.45) 78%, rgba(0,0,0,0) 100%);
       mask-image: linear-gradient(90deg, rgba(0,0,0,1) 0%, rgba(0,0,0,1) 56%, rgba(0,0,0,0.45) 78%, rgba(0,0,0,0) 100%);
     }
@@ -303,20 +310,18 @@
       width: 108px;
       height: 108px;
       border-radius: 50%;
-      background: rgba(18, 18, 21, 0.74);
-      border: 2px solid rgba(212, 180, 74, 0.58);
-      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
+      background: rgba(14, 14, 17, 0.88);
+      border: 2px solid rgba(212, 180, 74, 0.62);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.08);
       display: flex;
       align-items: center;
       justify-content: center;
       color: #F2F2F4;
-      transform: scale(0.9);
-      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+      transform: scale(0.95) translateZ(0);
+      transition: transform 0.11s ease-out;
     }
     #pauseOverlay.visible .pause-glyph {
-      transform: scale(1);
+      transform: scale(1) translateZ(0);
     }
     .pause-hud-bottom {
       position: absolute;
@@ -366,7 +371,8 @@
       justify-content: center;
       pointer-events: none;
       opacity: 0;
-      transition: opacity 0.24s ease;
+      will-change: opacity;
+      transition: opacity 0.14s ease;
     }
     #actionHud.show { opacity: 1; }
     .action-hud-pill {
@@ -375,18 +381,16 @@
       gap: 14px;
       padding: 18px 28px;
       border-radius: 999px;
-      background: rgba(18, 18, 21, 0.86);
-      border: 1px solid rgba(212, 180, 74, 0.42);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65);
+      background: rgba(14, 14, 17, 0.90);
+      border: 1px solid rgba(212, 180, 74, 0.45);
+      box-shadow: 0 16px 42px rgba(0, 0, 0, 0.65);
       color: #F2F2F4;
       font-size: 20px;
       font-weight: 700;
-      transform: scale(0.92);
-      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      transform: scale(0.94) translateZ(0);
+      transition: transform 0.14s ease-out;
     }
-    #actionHud.show .action-hud-pill { transform: scale(1); }
+    #actionHud.show .action-hud-pill { transform: scale(1) translateZ(0); }
     .action-hud-pill.icon-only {
       width: 92px;
       height: 92px;
@@ -404,10 +408,8 @@
       gap: 12px;
       padding: 13px 22px;
       border-radius: 14px;
-      background: rgba(18, 18, 21, 0.94);
-      border: 1px solid rgba(212, 180, 74, 0.42);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
+      background: rgba(14, 14, 17, 0.94);
+      border: 1px solid rgba(212, 180, 74, 0.44);
       color: #F2F2F4;
       font-size: 18px; font-weight: 600;
       box-shadow: 0 14px 38px rgba(0,0,0,0.7);
@@ -552,15 +554,29 @@
       return u;
     }
 
-    function syncPauseOverlayMeta() {
+    let lastPreparedPauseKey = '';
+    let preloadedArtSrc = '';
+    let preloadArtImg = null;
+
+    function applyPreparedPauseArt(url) {
+      if (url) {
+        pauseArtFadeEl.style.backgroundImage = `url('${url}')`;
+        pauseArtFadeEl.style.display = 'block';
+      } else {
+        pauseArtFadeEl.style.backgroundImage = 'none';
+        pauseArtFadeEl.style.display = 'none';
+      }
+    }
+
+    function preparePauseOverlayAssets(overrideMeta = null) {
       const mi = playerManager.getMediaInformation();
       const md = mi?.metadata || {};
-      const title = md.title || lastMediaMeta.title || 'Reproduciendo';
-      const subtitle = md.subtitle || lastMediaMeta.subtitle || '';
-      const rawPoster = (Array.isArray(md.images) && md.images[0]?.url) || lastMediaMeta.poster || '';
-      const hiRes = upgradeHiResArt(rawPoster);
-      const fallbackPoster = rawPoster.replace(/\/poster\/(small|medium)\//i, '/poster/large/');
-      const layers = [hiRes, fallbackPoster].filter(Boolean).map((u) => `url('${u}')`).join(', ');
+      const title = overrideMeta?.title || md.title || lastMediaMeta.title || 'Reproduciendo';
+      const subtitle = overrideMeta?.subtitle ?? md.subtitle ?? lastMediaMeta.subtitle ?? '';
+      const rawPoster = overrideMeta?.poster || (Array.isArray(md.images) && md.images[0]?.url) || lastMediaMeta.poster || '';
+      const key = `${title}|${subtitle}|${rawPoster}`;
+      if (key === lastPreparedPauseKey) return;
+      lastPreparedPauseKey = key;
 
       pauseEyebrowEl.textContent = subtitle && /^T\d+E\d+/i.test(subtitle) ? `${subtitle} · Pausado` : 'Pausado';
       pauseTitleEl.textContent = title;
@@ -568,14 +584,50 @@
       pauseSubEl.style.display = pauseSubEl.textContent ? 'block' : 'none';
       pauseMetaLineEl.style.display = pauseMetaLineEl.textContent ? 'block' : 'none';
 
-      if (layers) {
-        pauseArtFadeEl.style.backgroundImage = layers;
-        pauseArtFadeEl.style.display = 'block';
-      } else {
-        pauseArtFadeEl.style.backgroundImage = 'none';
-        pauseArtFadeEl.style.display = 'none';
+      if (!rawPoster) {
+        preloadedArtSrc = '';
+        applyPreparedPauseArt('');
+        return;
       }
 
+      const hiRes = upgradeHiResArt(rawPoster);
+      const fallbackPoster = rawPoster.replace(/\/poster\/(small|medium)\//i, '/poster/large/');
+      // Pre-load & pre-decode in background while playing so showing pause overlay takes 0ms!
+      const img = new Image();
+      preloadArtImg = img;
+      img.decoding = 'async';
+      img.onload = () => {
+        if (preloadArtImg !== img) return;
+        preloadedArtSrc = hiRes;
+        if (typeof img.decode === 'function') {
+          img.decode().catch(() => {}).finally(() => {
+            if (preloadArtImg === img) applyPreparedPauseArt(hiRes);
+          });
+        } else {
+          applyPreparedPauseArt(hiRes);
+        }
+      };
+      img.onerror = () => {
+        if (preloadArtImg !== img) return;
+        if (fallbackPoster && fallbackPoster !== hiRes) {
+          const fb = new Image();
+          preloadArtImg = fb;
+          fb.decoding = 'async';
+          fb.onload = () => {
+            if (preloadArtImg !== fb) return;
+            preloadedArtSrc = fallbackPoster;
+            applyPreparedPauseArt(fallbackPoster);
+          };
+          fb.src = fallbackPoster;
+        }
+      };
+      // Set immediately as baseline too so even an immediate pause shows artwork right away
+      applyPreparedPauseArt(preloadedArtSrc || fallbackPoster || hiRes);
+      img.src = hiRes;
+    }
+
+    function syncPauseProgressOnly() {
+      const mi = playerManager.getMediaInformation();
       const cur = Number(playerManager.getCurrentTimeSec() || 0);
       const dur = Number(playerManager.getDurationSec() || mi?.duration || 0);
       if (Number.isFinite(dur) && dur > 5) {
@@ -591,7 +643,8 @@
 
     function showPauseOverlay() {
       if (uiOverlay.classList.contains('visible')) return;
-      syncPauseOverlayMeta();
+      preparePauseOverlayAssets();
+      syncPauseProgressOnly();
       pauseOverlayEl.classList.add('visible');
     }
 
@@ -606,8 +659,23 @@
     }
 
     function renderOverlay(st) {
-      currentState = st;
       const mode = st.mode || 'loading';
+
+      if (mode === 'pause_ui') {
+        wasPaused = true;
+        showPauseOverlay();
+        return;
+      }
+      if (mode === 'resume_ui') {
+        if (wasPaused || pauseOverlayEl.classList.contains('visible')) {
+          wasPaused = false;
+          hidePauseOverlay();
+          flashActionHud(ICONS.play, { durationMs: 520, iconOnly: true });
+        } else {
+          hidePauseOverlay();
+        }
+        return;
+      }
 
       if (st.title || st.poster) {
         lastMediaMeta = {
@@ -615,6 +683,7 @@
           subtitle: st.subtitle || lastMediaMeta.subtitle,
           poster: st.poster || st.backdrop || lastMediaMeta.poster
         };
+        preparePauseOverlayAssets(lastMediaMeta);
       }
 
       if (mode === 'clear') {
@@ -654,6 +723,7 @@
         return;
       }
 
+      currentState = st;
       hidePauseOverlay();
       const isPip = Boolean(st.pip);
       uiOverlay.classList.add('visible');
@@ -789,7 +859,7 @@
         cdEl.textContent = `${prefix}${fmtCountdown(remSec)}`;
       }
       if (pauseOverlayEl.classList.contains('visible')) {
-        syncPauseOverlayMeta();
+        syncPauseProgressOnly();
       }
     }
     setInterval(updateTimers, 500);
@@ -800,16 +870,61 @@
       if (data) renderOverlay(data);
     });
 
-    // Playback lifecycle hooks for smooth Obsidian HUD & Pause overlay
+    // Zero-latency interceptors: fire BEFORE CAF even executes LOAD/PAUSE/PLAY!
+    playerManager.setMessageInterceptor(cast.framework.messages.MessageType.LOAD, (req) => {
+      const md = req?.media?.metadata || {};
+      const img = Array.isArray(md.images) && md.images[0]?.url ? md.images[0].url : '';
+      if (md.title || img) {
+        lastMediaMeta = {
+          title: md.title || lastMediaMeta.title,
+          subtitle: md.subtitle ?? lastMediaMeta.subtitle,
+          poster: img || lastMediaMeta.poster
+        };
+        preparePauseOverlayAssets(lastMediaMeta);
+      }
+      wasPaused = false;
+      hidePauseOverlay();
+      return req;
+    });
+
+    playerManager.setMessageInterceptor(cast.framework.messages.MessageType.PAUSE, (req) => {
+      wasPaused = true;
+      showPauseOverlay();
+      return req;
+    });
+
+    playerManager.setMessageInterceptor(cast.framework.messages.MessageType.PLAY, (req) => {
+      if (wasPaused || pauseOverlayEl.classList.contains('visible')) {
+        wasPaused = false;
+        hidePauseOverlay();
+        flashActionHud(ICONS.play, { durationMs: 520, iconOnly: true });
+      } else {
+        hidePauseOverlay();
+      }
+      return req;
+    });
+
+    // Playback lifecycle hooks (instant fallback for physical TV remotes / HDMI-CEC)
+    playerManager.addEventListener(cast.framework.events.EventType.PLAYER_LOAD_COMPLETE, () => {
+      preparePauseOverlayAssets();
+    });
+
+    playerManager.addEventListener(cast.framework.events.EventType.PLAY, () => {
+      if (wasPaused || pauseOverlayEl.classList.contains('visible')) {
+        wasPaused = false;
+        hidePauseOverlay();
+        flashActionHud(ICONS.play, { durationMs: 520, iconOnly: true });
+      } else {
+        hidePauseOverlay();
+      }
+    });
+
     playerManager.addEventListener(cast.framework.events.EventType.PLAYING, () => {
       if (currentState && (currentState.mode === 'loading' || currentState.mode === 'ready')) {
         hideOverlay();
       }
-      if (wasPaused) {
+      if (wasPaused || pauseOverlayEl.classList.contains('visible')) {
         wasPaused = false;
-        hidePauseOverlay();
-        flashActionHud(ICONS.play, { durationMs: 650, iconOnly: true });
-      } else {
         hidePauseOverlay();
       }
     });
