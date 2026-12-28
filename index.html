@@ -363,6 +363,22 @@
             <span id="tvClock"></span>
           </div>
         `;
+      } else if (mode === 'ready') {
+        rootEl.innerHTML = `
+          <div class="topbar">
+            <div class="brand"><span class="dot"></span> TV Casa</div>
+            <div class="pill accent">${esc(st.deviceName || 'Chromecast')}</div>
+          </div>
+          <div class="hero" style="flex-direction:column;align-items:flex-start;gap:16px;">
+            <div class="eyebrow green">Conectado</div>
+            <h1 style="font-size:52px;letter-spacing:-0.025em;">${esc(st.title || 'Listo para transmitir')}</h1>
+            <p class="sub" style="font-size:22px;max-width:740px;">${esc(st.subtitle || 'Elegí una película, serie o canal desde tu dispositivo para empezar a reproducir al instante.')}</p>
+          </div>
+          <div class="footer-note">
+            <span>${st.profileName ? `Perfil: ${esc(st.profileName)}` : 'TV Casa Homelab'}</span>
+            <span id="tvClock"></span>
+          </div>
+        `;
       } else {
         // loading
         rootEl.innerHTML = `
@@ -412,7 +428,7 @@
 
     // When native media starts playing in CAF, hide full overlay automatically
     playerManager.addEventListener(cast.framework.events.EventType.PLAYING, () => {
-      if (currentState && currentState.mode === 'loading') {
+      if (currentState && (currentState.mode === 'loading' || currentState.mode === 'ready')) {
         hideOverlay();
       }
     });
