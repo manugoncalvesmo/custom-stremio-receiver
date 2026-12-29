@@ -431,7 +431,66 @@
       transition: width 0.25s linear;
     }
 
-    /* --- Brief Center Action Flash (Resume / Seek / Buffering) --- */
+    /* --- Minimal Centered Seek / Skip / Buffering Loader (Modern Spinner + "Cargando..." over Video) --- */
+    #seekLoader {
+      position: fixed;
+      inset: 0;
+      z-index: 22;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 50%, rgba(11, 11, 13, 0.58) 0%, rgba(11, 11, 13, 0.28) 55%, rgba(11, 11, 13, 0.14) 100%);
+      opacity: 0;
+      visibility: hidden;
+      will-change: opacity;
+      transform: translateZ(0);
+      transition: opacity 0.10s ease-in, visibility 0s linear 0.10s;
+    }
+    #seekLoader.visible {
+      opacity: 1;
+      visibility: visible;
+      transition: opacity 0.14s ease-out, visibility 0s linear 0s;
+    }
+    .seek-loader-ring {
+      position: relative;
+      width: 58px;
+      height: 58px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .seek-loader-ring::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      border: 3.5px solid rgba(255, 255, 255, 0.14);
+      border-top-color: #D4B44A;
+      border-right-color: rgba(212, 180, 74, 0.45);
+      box-shadow: 0 0 24px rgba(212, 180, 74, 0.28);
+      animation: spin 0.8s cubic-bezier(0.45, 0.15, 0.55, 0.85) infinite;
+    }
+    .seek-loader-ring::after {
+      content: '';
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #D4B44A;
+      box-shadow: 0 0 14px rgba(212, 180, 74, 0.72);
+      animation: dotPulse 1.4s ease-in-out infinite;
+    }
+    .seek-loader-text {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: 0.015em;
+      color: #F2F2F4;
+      text-shadow: 0 3px 18px rgba(0, 0, 0, 0.88), 0 1px 4px rgba(0, 0, 0, 0.92);
+    }
+
+    /* --- Brief Center Action Flash (Resume / Seek timestamp) --- */
     #actionHud {
       position: fixed;
       inset: 0;
@@ -745,6 +804,11 @@
     </div>
   </div>
 
+  <div id="seekLoader" aria-live="polite">
+    <div class="seek-loader-ring"></div>
+    <div class="seek-loader-text">Cargando...</div>
+  </div>
+
   <div id="actionHud"><div class="action-hud-pill" id="actionHudPill"></div></div>
 
   <div id="tvToast"></div>
@@ -775,6 +839,7 @@
     const pauseProgressWrapEl = document.getElementById('pauseProgressWrap');
     const actionHudEl = document.getElementById('actionHud');
     const actionHudPillEl = document.getElementById('actionHudPill');
+    const seekLoaderEl = document.getElementById('seekLoader');
     const actionPromptEl = document.getElementById('actionPrompt');
     const actionPromptCardEl = document.getElementById('actionPromptCard');
     const actionPromptIconEl = document.getElementById('actionPromptIcon');
@@ -800,6 +865,10 @@
     let pendingResumeTargetSec = 0;
     let resumeRevealFailsafeTimer = null;
     let pauseArtPreloadTimer = null;
+    let seekLoaderActive = false;
+    let seekLoaderAwaitingLoad = false;
+    let seekLoaderShownAt = 0;
+    let seekLoaderFailsafeTimer = null;
     let nativeVideoBound = null;
     let activeActionPrompt = null;
     let actionPromptCountdownSpanMs = 15000;
@@ -969,11 +1038,50 @@
       const blocked = Boolean(
         !activeActionPrompt
         || inSuggestionsOverlay
+        || seekLoaderActive
         || uiOverlay.classList.contains('visible')
         || pauseOverlayEl.classList.contains('visible')
         || suggestionsLayerEl.classList.contains('visible')
       );
       actionPromptEl.classList.toggle('visible', !blocked);
+    }
+
+    function showSeekLoader({ expectLoad = false } = {}) {
+      if (inSuggestionsOverlay || suggestionsLayerEl.classList.contains('visible')) return;
+      if (uiOverlay.classList.contains('visible') && currentState?.mode === 'loading') return;
+      if (seekLoaderFailsafeTimer) {
+        clearTimeout(seekLoaderFailsafeTimer);
+        seekLoaderFailsafeTimer = null;
+      }
+      seekLoaderActive = true;
+      seekLoaderAwaitingLoad = Boolean(expectLoad);
+      seekLoaderShownAt = Date.now();
+      if (expectLoad) {
+        loadPhase = 'awaiting_load';
+        pendingResumeTargetSec = 0;
+      }
+      wasPaused = false;
+      hidePauseOverlay();
+      mediaPlayerEl.classList.remove('hidden-player', 'pip-mode');
+      seekLoaderEl.classList.add('visible');
+      syncActionPromptVisibility();
+      seekLoaderFailsafeTimer = setTimeout(() => {
+        seekLoaderFailsafeTimer = null;
+        hideSeekLoader();
+      }, 24000);
+    }
+
+    function hideSeekLoader() {
+      if (seekLoaderFailsafeTimer) {
+        clearTimeout(seekLoaderFailsafeTimer);
+        seekLoaderFailsafeTimer = null;
+      }
+      if (!seekLoaderActive && !seekLoaderEl.classList.contains('visible')) return;
+      seekLoaderActive = false;
+      seekLoaderAwaitingLoad = false;
+      seekLoaderEl.classList.remove('visible');
+      try { void seekLoaderEl.offsetWidth; } catch {}
+      syncActionPromptVisibility();
     }
 
     function updateActionPromptCountdown() {
@@ -1123,6 +1231,20 @@
     }
 
     function revealVideoFromLoader(source = '', { force = false } = {}) {
+      // Handle lightweight centered seek/skip loader first (never shows poster overlay!)
+      if (seekLoaderActive) {
+        if (!force && seekLoaderAwaitingLoad) {
+          return;
+        }
+        if (!force && (source === 'timeupdate' || source === 'playing') && (Date.now() - seekLoaderShownAt) < 160 && loadPhase !== 'loading') {
+          return;
+        }
+        if (source === 'loadeddata' || source === 'canplay' || source === 'playing' || source === 'seeked' || source === 'timeupdate' || source === 'buffer_done' || force) {
+          loadPhase = 'revealed';
+          hideSeekLoader();
+        }
+      }
+
       const showingLoader = Boolean(
         uiOverlay.classList.contains('visible')
         && (!currentState || currentState.mode === 'loading' || currentState.mode === 'ready')
@@ -1307,6 +1429,11 @@
         return;
       }
 
+      if (mode === 'seek_loading') {
+        showSeekLoader({ expectLoad: Boolean(st.expectLoad) });
+        return;
+      }
+
       if (mode === 'action_prompt') {
         if (st.prompt && st.prompt.kind) setActionPrompt(st.prompt);
         else clearActionPrompt();
@@ -1323,6 +1450,7 @@
 
       if (mode === 'pause_ui') {
         if (uiOverlay.classList.contains('visible')) return;
+        hideSeekLoader();
         wasPaused = true;
         showPauseOverlay();
         return;
@@ -1436,6 +1564,7 @@
       inSuggestionsOverlay = false;
       suggestionsLayerEl.classList.remove('visible');
       clearActionPrompt();
+      hideSeekLoader();
       hidePauseOverlay();
       if (mode === 'loading') {
         clearRevealTimers();
@@ -1593,6 +1722,7 @@
         req.media.hlsVideoSegmentFormat = (cast.framework.messages.HlsVideoSegmentFormat && cast.framework.messages.HlsVideoSegmentFormat.FMP4) || 'fmp4';
       }
       const cd = req?.media?.customData || {};
+      const isSeekLoad = Boolean(cd.isSeek);
       activeCustomData = {
         startOffsetSec: Number(cd.startOffsetSec || 0),
         durationSec: Number(cd.durationSec || req?.media?.duration || 0),
@@ -1607,9 +1737,6 @@
           poster: img || lastMediaMeta.poster
         };
       }
-      // Keep req.autoplay untouched (true) so CAF never flashes its built-in pause UI,
-      // never stalls empty_moov chunked fMP4 at HAVE_METADATA, and Error 104 auto-escalation still works.
-      // Instead, gate reveal on loadPhase -> PLAYER_LOADING -> LOADED_DATA (frame 0 decoded BEFORE audio starts!).
       clearRevealTimers();
       clearActionPrompt();
       const isLiveStream = req?.media?.streamType === cast.framework.messages.StreamType.LIVE
@@ -1621,6 +1748,15 @@
       wasPaused = false;
       hidePauseOverlay();
       suggestionsLayerEl.classList.remove('visible');
+      if (isSeekLoad) {
+        // Seek/skip remux reload: keep ONLY the clean centered spinner over video, never full poster overlay!
+        uiOverlay.classList.remove('visible', 'transparent-bg');
+        currentState = null;
+        mediaPlayerEl.classList.remove('hidden-player', 'pip-mode');
+        showSeekLoader({ expectLoad: false });
+      } else {
+        hideSeekLoader();
+      }
       bindNativeVideoHooks();
       return req;
     });
@@ -1661,6 +1797,9 @@
         wasPaused = false;
         hidePauseOverlay();
         setTimeout(() => { try { playerManager.play(); } catch {} }, 60);
+      }
+      if (!uiOverlay.classList.contains('visible')) {
+        showSeekLoader({ expectLoad: false });
       }
       return req;
     });
@@ -1750,6 +1889,12 @@
     });
 
     playerManager.addEventListener(ET.TIME_UPDATE, () => {
+      if (seekLoaderActive && !seekLoaderAwaitingLoad && loadPhase === 'loading') {
+        const cur = Number(playerManager.getCurrentTimeSec() || 0);
+        if (cur > 0.01) {
+          revealVideoFromLoader('timeupdate');
+        }
+      }
       if (loadPhase === 'loading' && uiOverlay.classList.contains('visible') && (!currentState || currentState.mode === 'loading' || currentState.mode === 'ready')) {
         const cur = Number(playerManager.getCurrentTimeSec() || 0);
         if (cur > 0.01) {
@@ -1759,19 +1904,23 @@
     });
 
     playerManager.addEventListener(ET.PAUSE, () => {
-      if (inSuggestionsOverlay || suggestionsLayerEl.classList.contains('visible') || uiOverlay.classList.contains('visible')) return;
+      if (inSuggestionsOverlay || suggestionsLayerEl.classList.contains('visible') || uiOverlay.classList.contains('visible') || seekLoaderActive) return;
       wasPaused = true;
       showPauseOverlay();
     });
 
     playerManager.addEventListener(cast.framework.events.EventType.BUFFERING, (e) => {
-      if (e?.isBuffering && !uiOverlay.classList.contains('visible') && !wasPaused) {
-        flashActionHud('<div class="spinner" style="width:24px;height:24px;border-width:2.5px;"></div><span>Cargando...</span>', { durationMs: 2200 });
+      if (e?.isBuffering) {
+        if (!uiOverlay.classList.contains('visible') && !wasPaused && !inSuggestionsOverlay) {
+          showSeekLoader({ expectLoad: false });
+        }
+      } else if (seekLoaderActive && !seekLoaderAwaitingLoad) {
+        revealVideoFromLoader('buffer_done');
       }
     });
 
     playerManager.addEventListener(cast.framework.events.EventType.SEEKED, () => {
-      revealVideoFromLoader('seeked');
+      revealVideoFromLoader('seeked', { force: true });
       const cur = Number(playerManager.getCurrentTimeSec() || 0) + Number(activeCustomData.startOffsetSec || 0);
       if (cur > 0 && !uiOverlay.classList.contains('visible')) {
         flashActionHud(`<span>${fmtClockSec(cur)}</span>`, { durationMs: 1100 });
@@ -1780,11 +1929,12 @@
 
     playerManager.addEventListener(cast.framework.events.EventType.MEDIA_FINISHED, (ev) => {
       const reason = String(ev?.endedReason || '').toUpperCase();
-      // When INTERRUPTED by a new LOAD, keep loadPhase intact so the incoming load tracks cleanly
+      // When INTERRUPTED by a new LOAD, keep loadPhase and seekLoader intact so the incoming load tracks cleanly
       if (reason !== 'INTERRUPTED') {
         loadPhase = 'idle';
         pendingResumeTargetSec = 0;
         clearRevealTimers();
+        hideSeekLoader();
       }
       clearActionPrompt();
       wasPaused = false;
@@ -1795,6 +1945,7 @@
       loadPhase = 'idle';
       pendingResumeTargetSec = 0;
       clearRevealTimers();
+      hideSeekLoader();
       clearActionPrompt();
       wasPaused = false;
       hidePauseOverlay();
