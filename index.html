@@ -574,15 +574,37 @@
     .action-prompt-card.is-next {
       max-width: 400px;
       padding: 13px 18px 15px 13px;
-      background: linear-gradient(180deg, #E2C561 0%, #C7A33A 100%);
+      background: linear-gradient(180deg, #B69334 0%, #967725 100%);
       border-color: rgba(255, 244, 198, 0.74);
       box-shadow:
         0 18px 44px rgba(0, 0, 0, 0.74),
         0 8px 24px rgba(212, 180, 74, 0.26),
-        inset 0 1px 0 rgba(255, 255, 255, 0.45);
+        inset 0 1px 0 rgba(255, 255, 255, 0.35);
       color: #111113;
     }
+    .action-prompt-bg-fill {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background: linear-gradient(90deg, rgba(212, 180, 74, 0.24) 0%, rgba(212, 180, 74, 0.13) 100%);
+      box-shadow: inset -1px 0 0 rgba(212, 180, 74, 0.38);
+      transform-origin: left center;
+      transform: scaleX(0);
+      opacity: 0;
+      will-change: transform;
+      transition: transform 0.25s linear, opacity 0.16s ease;
+    }
+    .action-prompt-bg-fill.show {
+      opacity: 1;
+    }
+    .action-prompt-card.is-next .action-prompt-bg-fill {
+      background: linear-gradient(180deg, #E8CB67 0%, #CFA93F 100%);
+      box-shadow: inset -1px 0 0 rgba(255, 248, 210, 0.55);
+    }
     .action-prompt-icon {
+      position: relative;
+      z-index: 1;
       width: 36px;
       height: 36px;
       border-radius: 10px;
@@ -600,6 +622,8 @@
       color: #111113;
     }
     .action-prompt-body {
+      position: relative;
+      z-index: 1;
       min-width: 0;
       display: flex;
       flex-direction: column;
@@ -662,14 +686,15 @@
       left: 0;
       right: 0;
       bottom: 0;
-      height: 3.5px;
-      background: rgba(255, 255, 255, 0.12);
+      z-index: 2;
+      height: 3px;
+      background: rgba(255, 255, 255, 0.10);
     }
     .action-prompt-progress.show {
       display: block;
     }
     .action-prompt-card.is-next .action-prompt-progress {
-      background: rgba(17, 17, 19, 0.18);
+      background: rgba(17, 17, 19, 0.16);
     }
     .action-prompt-progress-fill {
       width: 100%;
@@ -677,13 +702,13 @@
       background: #D4B44A;
       transform-origin: left center;
       transform: scaleX(1);
-      transition: transform 0.45s linear;
+      transition: transform 0.25s linear;
     }
     .action-prompt-card.is-next .action-prompt-progress-fill {
-      background: rgba(17, 17, 19, 0.84);
+      background: rgba(17, 17, 19, 0.78);
     }
     @media (prefers-reduced-motion: reduce) {
-      #actionPrompt, #actionPrompt.visible, .action-prompt-progress-fill {
+      #actionPrompt, #actionPrompt.visible, .action-prompt-progress-fill, .action-prompt-bg-fill {
         transition: none !important;
       }
     }
@@ -790,6 +815,7 @@
 
   <div id="actionPrompt" aria-live="polite">
     <div class="action-prompt-card" id="actionPromptCard">
+      <div class="action-prompt-bg-fill" id="actionPromptBgFill"></div>
       <div class="action-prompt-icon" id="actionPromptIcon"></div>
       <div class="action-prompt-body">
         <div class="action-prompt-head">
@@ -842,6 +868,7 @@
     const seekLoaderEl = document.getElementById('seekLoader');
     const actionPromptEl = document.getElementById('actionPrompt');
     const actionPromptCardEl = document.getElementById('actionPromptCard');
+    const actionPromptBgFillEl = document.getElementById('actionPromptBgFill');
     const actionPromptIconEl = document.getElementById('actionPromptIcon');
     const actionPromptLabelEl = document.getElementById('actionPromptLabel');
     const actionPromptBadgeEl = document.getElementById('actionPromptBadge');
@@ -869,6 +896,12 @@
     let seekLoaderAwaitingLoad = false;
     let seekLoaderShownAt = 0;
     let seekLoaderFailsafeTimer = null;
+    let seekFrozenPlayback = false;
+    let seekWasPlayingBeforeFreeze = false;
+    let lastTextTrackStyle = null;
+    let wasResumingFromPause = false;
+    let subResyncTimer = null;
+    let lastSubResyncAt = 0;
     let nativeVideoBound = null;
     let activeActionPrompt = null;
     let actionPromptCountdownSpanMs = 15000;
@@ -1046,13 +1079,56 @@
       actionPromptEl.classList.toggle('visible', !blocked);
     }
 
-    function showSeekLoader({ expectLoad = false } = {}) {
+    function resyncActiveSubtitleTracks({ force = false } = {}) {
+      const now = Date.now();
+      if (!force && (now - lastSubResyncAt) < 400) return;
+      lastSubResyncAt = now;
+      try {
+        const ttm = typeof playerManager.getTextTracksManager === 'function'
+          ? playerManager.getTextTracksManager()
+          : null;
+        if (ttm && typeof ttm.getActiveTrackIds === 'function' && typeof ttm.setActiveByIds === 'function') {
+          const activeIds = ttm.getActiveTrackIds();
+          if (Array.isArray(activeIds) && activeIds.length > 0) {
+            const idsCopy = activeIds.slice();
+            ttm.setActiveByIds([]);
+            if (subResyncTimer) clearTimeout(subResyncTimer);
+            subResyncTimer = setTimeout(() => {
+              subResyncTimer = null;
+              try {
+                ttm.setActiveByIds(idsCopy);
+                if (lastTextTrackStyle && typeof ttm.setTextTrackStyle === 'function') {
+                  ttm.setTextTrackStyle(lastTextTrackStyle);
+                }
+              } catch {}
+            }, 45);
+          }
+        }
+      } catch {}
+      try {
+        const v = getNativeVideoEl();
+        const tracks = v && v.textTracks;
+        if (tracks && tracks.length > 0) {
+          for (let i = 0; i < tracks.length; i++) {
+            const tr = tracks[i];
+            if (tr && tr.mode === 'showing') {
+              tr.mode = 'hidden';
+              tr.mode = 'showing';
+            }
+          }
+        }
+      } catch {}
+    }
+
+    function showSeekLoader({ expectLoad = false, pauseNow = false } = {}) {
       if (inSuggestionsOverlay || suggestionsLayerEl.classList.contains('visible')) return;
       if (uiOverlay.classList.contains('visible') && currentState?.mode === 'loading') return;
       if (seekLoaderFailsafeTimer) {
         clearTimeout(seekLoaderFailsafeTimer);
         seekLoaderFailsafeTimer = null;
       }
+      const wasUserPaused = Boolean(wasPaused || pauseOverlayEl.classList.contains('visible'));
+      // Set seekLoaderActive BEFORE pausing so ET.PAUSE suppresses #pauseOverlay cleanly!
       seekLoaderActive = true;
       seekLoaderAwaitingLoad = Boolean(expectLoad);
       seekLoaderShownAt = Date.now();
@@ -1065,9 +1141,26 @@
       mediaPlayerEl.classList.remove('hidden-player', 'pip-mode');
       seekLoaderEl.classList.add('visible');
       syncActionPromptVisibility();
+      if (pauseNow) {
+        if (!seekFrozenPlayback) {
+          seekWasPlayingBeforeFreeze = !wasUserPaused;
+        }
+        seekFrozenPlayback = true;
+        try {
+          const v = getNativeVideoEl();
+          if (v && !v.paused && typeof v.pause === 'function') v.pause();
+        } catch {}
+        try { playerManager.pause(); } catch {}
+      }
       seekLoaderFailsafeTimer = setTimeout(() => {
         seekLoaderFailsafeTimer = null;
+        const shouldResume = Boolean(seekFrozenPlayback && seekWasPlayingBeforeFreeze);
+        seekFrozenPlayback = false;
+        seekWasPlayingBeforeFreeze = false;
         hideSeekLoader();
+        if (shouldResume) {
+          try { playerManager.play(); } catch {}
+        }
       }, 24000);
     }
 
@@ -1088,16 +1181,37 @@
       if (!activeActionPrompt) return;
       const isNext = activeActionPrompt.kind === 'next_episode';
       const autoAt = Number(activeActionPrompt.autoAdvanceAt || 0);
+      const winStart = activeActionPrompt.windowStartMs != null ? Number(activeActionPrompt.windowStartMs) : null;
+      const winEnd = activeActionPrompt.windowEndMs != null ? Number(activeActionPrompt.windowEndMs) : null;
+      let ratio = null;
+
       if (isNext && autoAt > 0) {
         const refNow = actionPromptPausedAt > 0 ? actionPromptPausedAt : Date.now();
         const remMs = Math.max(0, autoAt - refNow);
         const remSec = Math.ceil(remMs / 1000);
         const epName = activeActionPrompt.nextTitle ? `${activeActionPrompt.nextTitle} · ` : '';
         actionPromptSubEl.textContent = remSec > 0 ? `${epName}Comenzando en ${remSec}s` : `${epName}Iniciando...`;
-        const ratio = Math.max(0, Math.min(1, remMs / Math.max(1000, actionPromptCountdownSpanMs)));
+        const span = Math.max(1000, Number(activeActionPrompt.durationMs || actionPromptCountdownSpanMs || 15000));
+        ratio = Math.max(0, Math.min(1, remMs / span));
+      } else if (winStart !== null && winEnd !== null && Number.isFinite(winStart) && Number.isFinite(winEnd) && winEnd > winStart) {
+        const curMs = (Number(playerManager.getCurrentTimeSec() || 0) + Number(activeCustomData.startOffsetSec || 0)) * 1000;
+        const span = Math.max(1000, winEnd - winStart);
+        const remMs = Math.max(0, winEnd - curMs);
+        ratio = Math.max(0, Math.min(1, remMs / span));
+      }
+
+      if (ratio !== null) {
+        if (actionPromptBgFillEl) {
+          actionPromptBgFillEl.classList.add('show');
+          actionPromptBgFillEl.style.transform = `scaleX(${ratio.toFixed(4)})`;
+        }
         actionPromptProgressEl.classList.add('show');
         actionPromptProgressFillEl.style.transform = `scaleX(${ratio.toFixed(4)})`;
       } else {
+        if (actionPromptBgFillEl) {
+          actionPromptBgFillEl.classList.remove('show');
+          actionPromptBgFillEl.style.transform = 'scaleX(0)';
+        }
         actionPromptProgressEl.classList.remove('show');
       }
     }
@@ -1147,16 +1261,13 @@
       }
 
       if (isNext && autoAt > 0) {
-        actionPromptCountdownSpanMs = Math.max(5000, autoAt - Date.now());
-        updateActionPromptCountdown();
+        actionPromptCountdownSpanMs = Math.max(5000, Number(prompt.durationMs || (autoAt - Date.now())));
+      } else if (isNext && nextTitle) {
+        actionPromptSubEl.textContent = nextTitle;
       } else {
-        actionPromptProgressEl.classList.remove('show');
-        if (isNext && nextTitle) {
-          actionPromptSubEl.textContent = nextTitle;
-        } else {
-          actionPromptSubEl.textContent = 'Desde tu dispositivo';
-        }
+        actionPromptSubEl.textContent = 'Desde tu dispositivo';
       }
+      updateActionPromptCountdown();
       syncActionPromptVisibility();
     }
 
@@ -1165,6 +1276,10 @@
       actionPromptPausedAt = 0;
       actionPromptEl.classList.remove('visible');
       actionPromptProgressEl.classList.remove('show');
+      if (actionPromptBgFillEl) {
+        actionPromptBgFillEl.classList.remove('show');
+        actionPromptBgFillEl.style.transform = 'scaleX(0)';
+      }
     }
 
     function scheduleDeferredPauseArtPreload() {
@@ -1430,7 +1545,7 @@
       }
 
       if (mode === 'seek_loading') {
-        showSeekLoader({ expectLoad: Boolean(st.expectLoad) });
+        showSeekLoader({ expectLoad: Boolean(st.expectLoad), pauseNow: st.pauseNow !== false });
         return;
       }
 
@@ -1458,6 +1573,7 @@
       if (mode === 'resume_ui') {
         if (wasPaused || pauseOverlayEl.classList.contains('visible')) {
           wasPaused = false;
+          wasResumingFromPause = true;
           hidePauseOverlay();
           flashActionHud(ICONS.play, { durationMs: 520, iconOnly: true });
         } else {
@@ -1500,10 +1616,12 @@
 
       if (mode === 'set_subtitle') {
         try {
+          if (st.textTrackStyle) lastTextTrackStyle = st.textTrackStyle;
           const ttm = playerManager.getTextTracksManager();
           if (ttm) {
+            ttm.setActiveByIds([]);
             if (!st.url) {
-              ttm.setActiveByIds([]);
+              // Cleared active subtitle track
             } else {
               const track = ttm.createTrack();
               track.trackContentType = 'text/vtt';
@@ -1513,8 +1631,8 @@
               track.subtype = cast.framework.messages.TextTrackType.SUBTITLES;
               ttm.addTracks([track]);
               ttm.setActiveByIds([track.trackId]);
-              if (st.textTrackStyle) {
-                ttm.setTextTrackStyle(st.textTrackStyle);
+              if (st.textTrackStyle || lastTextTrackStyle) {
+                ttm.setTextTrackStyle(st.textTrackStyle || lastTextTrackStyle);
               }
             }
           }
@@ -1698,11 +1816,11 @@
       if (pauseOverlayEl.classList.contains('visible')) {
         syncPauseProgressOnly();
       }
-      if (activeActionPrompt?.autoAdvanceAt) {
+      if (activeActionPrompt && !wasPaused && !pauseOverlayEl.classList.contains('visible')) {
         updateActionPromptCountdown();
       }
     }
-    setInterval(updateTimers, 500);
+    setInterval(updateTimers, 200);
 
     // Listen to custom UI commands from our homelab backend
     context.addCustomMessageListener(CUSTOM_NS, (event) => {
@@ -1723,6 +1841,12 @@
       }
       const cd = req?.media?.customData || {};
       const isSeekLoad = Boolean(cd.isSeek);
+      if (req?.media?.textTrackStyle) {
+        lastTextTrackStyle = req.media.textTrackStyle;
+      }
+      seekFrozenPlayback = false;
+      seekWasPlayingBeforeFreeze = false;
+      wasResumingFromPause = false;
       activeCustomData = {
         startOffsetSec: Number(cd.startOffsetSec || 0),
         durationSec: Number(cd.durationSec || req?.media?.duration || 0),
@@ -1753,7 +1877,7 @@
         uiOverlay.classList.remove('visible', 'transparent-bg');
         currentState = null;
         mediaPlayerEl.classList.remove('hidden-player', 'pip-mode');
-        showSeekLoader({ expectLoad: false });
+        showSeekLoader({ expectLoad: false, pauseNow: false });
       } else {
         hideSeekLoader();
       }
@@ -1762,7 +1886,7 @@
     });
 
     playerManager.setMessageInterceptor(cast.framework.messages.MessageType.PAUSE, (req) => {
-      if (inSuggestionsOverlay || suggestionsLayerEl.classList.contains('visible')) return req;
+      if (inSuggestionsOverlay || suggestionsLayerEl.classList.contains('visible') || seekLoaderActive) return req;
       wasPaused = true;
       showPauseOverlay();
       return req;
@@ -1775,11 +1899,13 @@
         suggestionsLayerEl.classList.remove('visible');
         mediaPlayerEl.classList.remove('hidden-player', 'pip-mode');
         wasPaused = false;
+        wasResumingFromPause = true;
         hidePauseOverlay();
         return req;
       }
       if (wasPaused || pauseOverlayEl.classList.contains('visible')) {
         wasPaused = false;
+        wasResumingFromPause = true;
         hidePauseOverlay();
         flashActionHud(ICONS.play, { durationMs: 520, iconOnly: true });
       } else {
@@ -1799,7 +1925,10 @@
         setTimeout(() => { try { playerManager.play(); } catch {} }, 60);
       }
       if (!uiOverlay.classList.contains('visible')) {
-        showSeekLoader({ expectLoad: false });
+        showSeekLoader({ expectLoad: false, pauseNow: true });
+      }
+      if (seekFrozenPlayback && seekWasPlayingBeforeFreeze && req && !req.resumeState) {
+        req.resumeState = (cast.framework.messages.ResumeState && cast.framework.messages.ResumeState.PLAYBACK_START) || 'PLAYBACK_START';
       }
       return req;
     });
@@ -1867,6 +1996,7 @@
       }
       if (wasPaused || pauseOverlayEl.classList.contains('visible')) {
         wasPaused = false;
+        wasResumingFromPause = true;
         hidePauseOverlay();
         flashActionHud(ICONS.play, { durationMs: 520, iconOnly: true });
       } else {
@@ -1879,11 +2009,18 @@
         clearTimeout(errorOverlayTimer);
         errorOverlayTimer = null;
       }
+      seekFrozenPlayback = false;
+      seekWasPlayingBeforeFreeze = false;
       revealVideoFromLoader('playing');
       scheduleDeferredPauseArtPreload();
       if (wasPaused || pauseOverlayEl.classList.contains('visible')) {
         wasPaused = false;
+        wasResumingFromPause = true;
         hidePauseOverlay();
+      }
+      if (wasResumingFromPause) {
+        wasResumingFromPause = false;
+        resyncActiveSubtitleTracks();
       }
       syncActionPromptVisibility();
     });
@@ -1912,7 +2049,7 @@
     playerManager.addEventListener(cast.framework.events.EventType.BUFFERING, (e) => {
       if (e?.isBuffering) {
         if (!uiOverlay.classList.contains('visible') && !wasPaused && !inSuggestionsOverlay) {
-          showSeekLoader({ expectLoad: false });
+          showSeekLoader({ expectLoad: false, pauseNow: false });
         }
       } else if (seekLoaderActive && !seekLoaderAwaitingLoad) {
         revealVideoFromLoader('buffer_done');
@@ -1920,7 +2057,18 @@
     });
 
     playerManager.addEventListener(cast.framework.events.EventType.SEEKED, () => {
+      const shouldResume = Boolean(seekFrozenPlayback && seekWasPlayingBeforeFreeze);
+      seekFrozenPlayback = false;
+      seekWasPlayingBeforeFreeze = false;
       revealVideoFromLoader('seeked', { force: true });
+      if (shouldResume) {
+        const v = getNativeVideoEl();
+        const ps = String(playerManager.getPlayerState() || '').toUpperCase();
+        if (ps === 'PAUSED' || (v && v.paused)) {
+          try { playerManager.play(); } catch {}
+        }
+      }
+      resyncActiveSubtitleTracks();
       const cur = Number(playerManager.getCurrentTimeSec() || 0) + Number(activeCustomData.startOffsetSec || 0);
       if (cur > 0 && !uiOverlay.classList.contains('visible')) {
         flashActionHud(`<span>${fmtClockSec(cur)}</span>`, { durationMs: 1100 });
