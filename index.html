@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
   <title>TV Casa Receiver</title>
   <script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
   <style>
@@ -208,6 +211,69 @@
       display: flex; justify-content: space-between; align-items: center;
     }
 
+    /* Prominent Centered "Are you still watching?" Screen */
+    .still-watching-center {
+      margin: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      max-width: 920px;
+      gap: 16px;
+    }
+    .still-watching-title {
+      font-size: 74px;
+      font-weight: 800;
+      line-height: 1.05;
+      letter-spacing: -0.03em;
+      color: #F2F2F4;
+      margin: 0;
+      text-shadow: 0 10px 36px rgba(0, 0, 0, 0.72);
+    }
+    .still-watching-sub {
+      font-size: 24px;
+      font-weight: 500;
+      color: #A1A1AA;
+      line-height: 1.4;
+      max-width: 720px;
+    }
+    .still-watching-next {
+      margin-top: 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 22px 12px 14px;
+      border-radius: 16px;
+      background: rgba(22, 22, 25, 0.92);
+      border: 1px solid rgba(212, 180, 74, 0.36);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
+      text-align: left;
+      max-width: 700px;
+    }
+    .still-watching-next img {
+      width: 46px;
+      height: 68px;
+      border-radius: 8px;
+      object-fit: cover;
+      background: #1F1F24;
+      flex-shrink: 0;
+    }
+    .still-watching-next-kicker {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      color: #D4B44A;
+      margin-bottom: 3px;
+    }
+    .still-watching-next-title {
+      font-size: 19px;
+      font-weight: 700;
+      color: #F2F2F4;
+      line-height: 1.25;
+    }
+
     /* --- Modern Pause Overlay:
        0%–42% solid artwork -> 42%–75% smooth fade to transparent -> 75%–100% paused video only.
        Subtle dark translucent scrim over everything (under title & center pause glyph). --- */
@@ -403,20 +469,21 @@
     }
 
     /* --- Modern Bottom-Right Action Prompt (Skip Recap / Skip Intro / Next Episode) --- */
+    /* Tuned for Chromecast 2nd Gen 1280x720 CSS viewport & DESIGN_SYSTEM.md (Obsidian & Matte Yellow) */
     #actionPrompt {
       position: fixed;
-      right: 56px;
-      bottom: 52px;
+      right: 48px;
+      bottom: 44px;
       z-index: 10;
       pointer-events: none;
       opacity: 0;
       visibility: hidden;
       will-change: opacity, transform;
-      transform: translate3d(0, 14px, 0) scale(0.96);
+      transform: translate3d(0, 12px, 0) scale(0.96);
       transition:
-        opacity 0.18s ease-in,
-        transform 0.20s ease-in,
-        visibility 0s linear 0.20s;
+        opacity 0.16s ease-in,
+        transform 0.18s ease-in,
+        visibility 0s linear 0.18s;
     }
     #actionPrompt.visible {
       opacity: 1;
@@ -424,7 +491,7 @@
       transform: translate3d(0, 0, 0) scale(1);
       transition:
         opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1),
-        transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.26s cubic-bezier(0.22, 1, 0.36, 1),
         visibility 0s linear 0s;
     }
     .action-prompt-card {
@@ -432,32 +499,34 @@
       overflow: hidden;
       display: inline-flex;
       align-items: center;
-      gap: 15px;
-      min-width: 268px;
-      max-width: 470px;
-      padding: 15px 22px 15px 16px;
-      border-radius: 18px;
-      background: linear-gradient(180deg, rgba(26, 26, 31, 0.94) 0%, rgba(13, 13, 16, 0.96) 100%);
-      border: 1.5px solid rgba(212, 180, 74, 0.52);
+      gap: 12px;
+      min-width: 224px;
+      max-width: 368px;
+      padding: 12px 18px 12px 13px;
+      border-radius: 16px;
+      background: linear-gradient(180deg, rgba(24, 24, 29, 0.94) 0%, rgba(13, 13, 16, 0.96) 100%);
+      border: 1.5px solid rgba(212, 180, 74, 0.50);
       box-shadow:
-        0 20px 52px rgba(0, 0, 0, 0.78),
+        0 18px 44px rgba(0, 0, 0, 0.78),
         0 0 0 1px rgba(255, 255, 255, 0.05) inset,
         0 1px 0 rgba(255, 255, 255, 0.12) inset;
       color: #F2F2F4;
     }
     .action-prompt-card.is-next {
+      max-width: 400px;
+      padding: 13px 18px 15px 13px;
       background: linear-gradient(180deg, #E2C561 0%, #C7A33A 100%);
-      border-color: rgba(255, 244, 198, 0.72);
+      border-color: rgba(255, 244, 198, 0.74);
       box-shadow:
-        0 20px 52px rgba(0, 0, 0, 0.74),
-        0 8px 26px rgba(212, 180, 74, 0.26),
-        inset 0 1px 0 rgba(255, 255, 255, 0.44);
+        0 18px 44px rgba(0, 0, 0, 0.74),
+        0 8px 24px rgba(212, 180, 74, 0.26),
+        inset 0 1px 0 rgba(255, 255, 255, 0.45);
       color: #111113;
     }
     .action-prompt-icon {
-      width: 42px;
-      height: 42px;
-      border-radius: 12px;
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -475,15 +544,15 @@
       min-width: 0;
       display: flex;
       flex-direction: column;
-      gap: 3px;
+      gap: 2px;
     }
     .action-prompt-head {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
     }
     .action-prompt-label {
-      font-size: 21px;
+      font-size: 18px;
       font-weight: 700;
       line-height: 1.18;
       letter-spacing: -0.015em;
@@ -494,12 +563,12 @@
     }
     .action-prompt-badge {
       display: none;
-      padding: 3px 9px;
+      padding: 2.5px 8px;
       border-radius: 999px;
       background: rgba(212, 180, 74, 0.16);
       border: 1px solid rgba(212, 180, 74, 0.38);
       color: #D4B44A;
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 700;
       letter-spacing: 0.02em;
       font-variant-numeric: tabular-nums;
@@ -510,12 +579,12 @@
       align-items: center;
     }
     .action-prompt-card.is-next .action-prompt-badge {
-      background: rgba(17, 17, 19, 0.86);
-      border-color: rgba(17, 17, 19, 0.20);
+      background: rgba(17, 17, 19, 0.88);
+      border-color: rgba(17, 17, 19, 0.22);
       color: #E2C561;
     }
     .action-prompt-sub {
-      font-size: 13.5px;
+      font-size: 12px;
       font-weight: 500;
       color: #A1A1AA;
       line-height: 1.25;
@@ -525,7 +594,7 @@
       font-variant-numeric: tabular-nums;
     }
     .action-prompt-card.is-next .action-prompt-sub {
-      color: rgba(17, 17, 19, 0.78);
+      color: rgba(17, 17, 19, 0.80);
       font-weight: 600;
     }
     .action-prompt-progress {
@@ -552,7 +621,12 @@
       transition: transform 0.45s linear;
     }
     .action-prompt-card.is-next .action-prompt-progress-fill {
-      background: rgba(17, 17, 19, 0.82);
+      background: rgba(17, 17, 19, 0.84);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #actionPrompt, #actionPrompt.visible, .action-prompt-progress-fill {
+        transition: none !important;
+      }
     }
 
     /* Floating Toast over Live Video (Subtitles, Audio, Status) */
@@ -718,18 +792,22 @@
     let errorOverlayTimer = null;
     let wasPaused = false;
     let inSuggestionsOverlay = false;
-    let awaitingRevealPlay = false;
-    let revealPlayRequested = false;
-    let userExplicitPause = false;
-    let revealFallbackTimer = null;
-    let revealPlayRetryTimers = [];
+    // Load lifecycle state machine: prevents old video's timeupdate/playing from prematurely hiding
+    // a new loading overlay, and reveals the video at LOADED_DATA (frame 0 decoded, BEFORE audio starts!)
+    // with zero rewind/seek and zero fake PAUSED state.
+    let loadPhase = 'idle'; // 'idle' | 'awaiting_load' | 'intercepted' | 'loading' | 'revealed'
+    let lastLoadInterceptAt = 0;
+    let pendingResumeTargetSec = 0;
+    let resumeRevealFailsafeTimer = null;
+    let pauseArtPreloadTimer = null;
     let nativeVideoBound = null;
     let activeActionPrompt = null;
     let actionPromptCountdownSpanMs = 15000;
+    let actionPromptPausedAt = 0;
 
     const ICONS = {
       play: '<svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="6,4 20,12 6,20"></polygon></svg>',
-      skipForward: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4" fill="currentColor"/><line x1="19" y1="5" x2="19" y2="19"/></svg>',
+      skipForward: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4" fill="currentColor"/><line x1="19" y1="5" x2="19" y2="19"/></svg>',
       subtitles: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M7 13h4m4 0h2M7 16h2m4 0h4"/></svg>',
       volume: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>',
       info: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>'
@@ -903,7 +981,8 @@
       const isNext = activeActionPrompt.kind === 'next_episode';
       const autoAt = Number(activeActionPrompt.autoAdvanceAt || 0);
       if (isNext && autoAt > 0) {
-        const remMs = Math.max(0, autoAt - Date.now());
+        const refNow = actionPromptPausedAt > 0 ? actionPromptPausedAt : Date.now();
+        const remMs = Math.max(0, autoAt - refNow);
         const remSec = Math.ceil(remMs / 1000);
         const epName = activeActionPrompt.nextTitle ? `${activeActionPrompt.nextTitle} · ` : '';
         actionPromptSubEl.textContent = remSec > 0 ? `${epName}Comenzando en ${remSec}s` : `${epName}Iniciando...`;
@@ -915,12 +994,33 @@
       }
     }
 
+    function freezeActionPromptCountdown() {
+      if (activeActionPrompt?.autoAdvanceAt && !actionPromptPausedAt) {
+        actionPromptPausedAt = Date.now();
+      }
+    }
+
+    function resumeActionPromptCountdown() {
+      if (actionPromptPausedAt > 0) {
+        const pausedDur = Math.max(0, Date.now() - actionPromptPausedAt);
+        actionPromptPausedAt = 0;
+        if (activeActionPrompt?.autoAdvanceAt) {
+          activeActionPrompt = {
+            ...activeActionPrompt,
+            autoAdvanceAt: Number(activeActionPrompt.autoAdvanceAt) + pausedDur
+          };
+          updateActionPromptCountdown();
+        }
+      }
+    }
+
     function setActionPrompt(prompt) {
       if (!prompt || !prompt.kind) {
         clearActionPrompt();
         return;
       }
-      activeActionPrompt = prompt;
+      activeActionPrompt = { ...prompt };
+      actionPromptPausedAt = (wasPaused || pauseOverlayEl.classList.contains('visible')) ? Date.now() : 0;
       const isNext = prompt.kind === 'next_episode';
       const label = prompt.label || (isNext ? 'Capítulo siguiente' : (prompt.kind === 'recap' ? 'Omitir recapitulación' : 'Omitir intro'));
       const subLabel = String(prompt.subLabel || '').trim();
@@ -945,10 +1045,8 @@
         actionPromptProgressEl.classList.remove('show');
         if (isNext && nextTitle) {
           actionPromptSubEl.textContent = nextTitle;
-        } else if (isNext) {
-          actionPromptSubEl.textContent = 'Disponible en tu dispositivo';
         } else {
-          actionPromptSubEl.textContent = 'Omitir desde tu dispositivo';
+          actionPromptSubEl.textContent = 'Desde tu dispositivo';
         }
       }
       syncActionPromptVisibility();
@@ -956,12 +1054,24 @@
 
     function clearActionPrompt() {
       activeActionPrompt = null;
+      actionPromptPausedAt = 0;
       actionPromptEl.classList.remove('visible');
       actionPromptProgressEl.classList.remove('show');
     }
 
+    function scheduleDeferredPauseArtPreload() {
+      if (pauseArtPreloadTimer) clearTimeout(pauseArtPreloadTimer);
+      pauseArtPreloadTimer = setTimeout(() => {
+        pauseArtPreloadTimer = null;
+        if (!uiOverlay.classList.contains('visible')) {
+          preparePauseOverlayAssets();
+        }
+      }, 800);
+    }
+
     function showPauseOverlay() {
-      if (awaitingRevealPlay || inSuggestionsOverlay || suggestionsLayerEl.classList.contains('visible') || uiOverlay.classList.contains('visible')) return;
+      if (inSuggestionsOverlay || suggestionsLayerEl.classList.contains('visible') || uiOverlay.classList.contains('visible')) return;
+      freezeActionPromptCountdown();
       preparePauseOverlayAssets();
       syncPauseProgressOnly();
       pauseOverlayEl.classList.add('visible');
@@ -970,6 +1080,7 @@
 
     function hidePauseOverlay() {
       pauseOverlayEl.classList.remove('visible');
+      resumeActionPromptCountdown();
       syncActionPromptVisibility();
     }
 
@@ -983,104 +1094,115 @@
     }
 
     function clearRevealTimers() {
-      if (revealFallbackTimer) {
-        clearTimeout(revealFallbackTimer);
-        revealFallbackTimer = null;
+      if (resumeRevealFailsafeTimer) {
+        clearTimeout(resumeRevealFailsafeTimer);
+        resumeRevealFailsafeTimer = null;
       }
-      for (const t of revealPlayRetryTimers) clearTimeout(t);
-      revealPlayRetryTimers = [];
+      if (pauseArtPreloadTimer) {
+        clearTimeout(pauseArtPreloadTimer);
+        pauseArtPreloadTimer = null;
+      }
     }
 
     function getNativeVideoEl() {
       try {
-        if (typeof playerManager.getMediaElement === 'function') {
-          const el = playerManager.getMediaElement();
+        // Official CAF v3 <cast-media-player> public API (Vr.prototype.getMediaElement)
+        if (mediaPlayerEl && typeof mediaPlayerEl.getMediaElement === 'function') {
+          const el = mediaPlayerEl.getMediaElement();
           if (el) return el;
         }
       } catch {}
       try {
-        return mediaPlayerEl?.shadowRoot?.querySelector('video') || document.querySelector('video') || null;
+        return mediaPlayerEl?.shadowRoot?.querySelector('video')
+          || mediaPlayerEl?.querySelector?.('video')
+          || document.querySelector('video')
+          || null;
       } catch {
         return null;
       }
     }
 
-    function revealVideoOnly() {
+    function revealVideoFromLoader(source = '', { force = false } = {}) {
       const showingLoader = Boolean(
         uiOverlay.classList.contains('visible')
         && (!currentState || currentState.mode === 'loading' || currentState.mode === 'ready')
       );
-      if (showingLoader) {
-        hideOverlay();
+      if (!showingLoader) {
+        if (source === 'playing' || source === 'loadeddata' || source === 'canplay') {
+          loadPhase = 'revealed';
+        }
+        return;
       }
-    }
-
-    function revealAndStartPlayback({ triggerPlay = true } = {}) {
-      revealVideoOnly();
-      if (!triggerPlay || !awaitingRevealPlay || userExplicitPause || revealPlayRequested) return;
-      revealPlayRequested = true;
-      clearRevealTimers();
-      hidePauseOverlay();
-      const kickPlay = () => {
-        if (userExplicitPause) return;
-        try { playerManager.play(); } catch {}
-        try {
-          const v = getNativeVideoEl();
-          if (v && v.paused) v.play().catch(() => {});
-        } catch {}
-      };
-      // Wait 1 paint frame so the loading overlay is 100% cleared from HDMI output BEFORE frame 0 / audio starts
-      requestAnimationFrame(() => {
-        kickPlay();
-        revealPlayRetryTimers.push(setTimeout(() => {
-          if (awaitingRevealPlay && !userExplicitPause && playerManager.getPlayerState() !== cast.framework.messages.PlayerState.PLAYING) {
-            kickPlay();
-          }
-        }, 180));
-        revealPlayRetryTimers.push(setTimeout(() => {
-          if (awaitingRevealPlay && !userExplicitPause && playerManager.getPlayerState() !== cast.framework.messages.PlayerState.PLAYING) {
-            kickPlay();
-          }
-        }, 600));
-        revealPlayRetryTimers.push(setTimeout(() => {
-          awaitingRevealPlay = false;
-          revealPlayRequested = false;
-        }, 2500));
-      });
-    }
-
-    function armRevealFallback(delayMs) {
-      if (!awaitingRevealPlay || revealPlayRequested || userExplicitPause) return;
-      if (revealFallbackTimer) clearTimeout(revealFallbackTimer);
-      revealFallbackTimer = setTimeout(() => {
-        revealFallbackTimer = null;
-        revealAndStartPlayback({ triggerPlay: true });
-      }, delayMs);
+      // Never let tail events from a previously playing stream dismiss a newly shown loading overlay
+      // before our new LOAD has even been intercepted.
+      if (!force && loadPhase === 'awaiting_load') {
+        return;
+      }
+      if (!force && loadPhase === 'intercepted') {
+        const sinceIntercept = Date.now() - lastLoadInterceptAt;
+        // Ignore immediate tail timeupdate from previous stream right as LOAD arrives;
+        // real new-stream loadeddata/canplay/playing/seeked or >150ms reveals immediately!
+        if (source === 'timeupdate' && sinceIntercept < 180) {
+          return;
+        }
+      }
+      // Direct-play resume guard: avoid flashing frame 0:00 before CAF completes its initial seek to currentTime
+      if (!force && pendingResumeTargetSec > 2 && source !== 'seeked' && source !== 'playing' && source !== 'failsafe') {
+        const v = getNativeVideoEl();
+        const cur = Number((v && Number.isFinite(v.currentTime) ? v.currentTime : playerManager.getCurrentTimeSec()) || 0);
+        if (cur < pendingResumeTargetSec - 3) {
+          return;
+        }
+      }
+      if (resumeRevealFailsafeTimer) {
+        clearTimeout(resumeRevealFailsafeTimer);
+        resumeRevealFailsafeTimer = null;
+      }
+      pendingResumeTargetSec = 0;
+      loadPhase = 'revealed';
+      hideOverlay();
+      // Force synchronous style commit so Blink drops #uiOverlay on the very next compositor frame (<16ms)
+      try { void uiOverlay.offsetWidth; } catch {}
     }
 
     function bindNativeVideoHooks() {
       const v = getNativeVideoEl();
       if (!v || v === nativeVideoBound) return;
       nativeVideoBound = v;
+      v.addEventListener('loadstart', () => {
+        if (loadPhase === 'intercepted' || loadPhase === 'awaiting_load') {
+          loadPhase = 'loading';
+        }
+      });
       v.addEventListener('loadedmetadata', () => {
-        if (awaitingRevealPlay) armRevealFallback(2500);
+        if (loadPhase === 'intercepted') loadPhase = 'loading';
+        if (pendingResumeTargetSec > 2 && !resumeRevealFailsafeTimer) {
+          resumeRevealFailsafeTimer = setTimeout(() => {
+            resumeRevealFailsafeTimer = null;
+            revealVideoFromLoader('failsafe', { force: true });
+          }, 1500);
+        }
       });
       v.addEventListener('loadeddata', () => {
-        if (awaitingRevealPlay) armRevealFallback(250);
-        else revealVideoOnly();
+        // Frame 0 is now decoded in GPU framebuffer (readyState >= 2) BEFORE playback/audio begins!
+        revealVideoFromLoader('loadeddata');
       });
       v.addEventListener('canplay', () => {
-        revealAndStartPlayback({ triggerPlay: true });
+        revealVideoFromLoader('canplay');
+      });
+      v.addEventListener('seeked', () => {
+        revealVideoFromLoader('seeked');
+      });
+      v.addEventListener('play', () => {
+        revealVideoFromLoader('play');
       });
       v.addEventListener('playing', () => {
-        awaitingRevealPlay = false;
-        revealPlayRequested = false;
-        clearRevealTimers();
-        revealVideoOnly();
+        revealVideoFromLoader('playing');
+        scheduleDeferredPauseArtPreload();
       });
       v.addEventListener('timeupdate', () => {
-        if (v.currentTime > 0.01) {
-          revealVideoOnly();
+        if (loadPhase === 'loading' && v.currentTime > 0.01) {
+          revealVideoFromLoader('timeupdate');
         }
       });
     }
@@ -1191,15 +1313,21 @@
         return;
       }
 
+      if (mode === 'reload_receiver') {
+        try {
+          const ps = String(playerManager.getPlayerState() || 'IDLE').toUpperCase();
+          if (ps === 'IDLE') location.reload();
+        } catch {}
+        return;
+      }
+
       if (mode === 'pause_ui') {
-        if (awaitingRevealPlay) return;
-        userExplicitPause = true;
+        if (uiOverlay.classList.contains('visible')) return;
         wasPaused = true;
         showPauseOverlay();
         return;
       }
       if (mode === 'resume_ui') {
-        userExplicitPause = false;
         if (wasPaused || pauseOverlayEl.classList.contains('visible')) {
           wasPaused = false;
           hidePauseOverlay();
@@ -1216,7 +1344,6 @@
           subtitle: st.subtitle || lastMediaMeta.subtitle,
           poster: st.poster || st.backdrop || lastMediaMeta.poster
         };
-        preparePauseOverlayAssets(lastMediaMeta);
       }
 
       if (mode === 'dismiss_suggestions') {
@@ -1292,6 +1419,12 @@
         return;
       }
 
+      const KNOWN_OVERLAY_MODES = new Set(['loading', 'next_episode', 'still_watching', 'ready']);
+      if (!KNOWN_OVERLAY_MODES.has(mode)) {
+        console.warn('[receiver] Ignoring unknown overlay mode:', mode);
+        return;
+      }
+
       const prevLoadingSameMedia = Boolean(
         mode === 'loading'
         && currentState?.mode === 'loading'
@@ -1304,6 +1437,17 @@
       suggestionsLayerEl.classList.remove('visible');
       clearActionPrompt();
       hidePauseOverlay();
+      if (mode === 'loading') {
+        clearRevealTimers();
+        loadPhase = 'awaiting_load';
+        pendingResumeTargetSec = 0;
+      } else if (mode === 'still_watching') {
+        clearRevealTimers();
+        loadPhase = 'idle';
+        pendingResumeTargetSec = 0;
+        wasPaused = false;
+        try { playerManager.pause(); } catch {}
+      }
       const isPip = Boolean(st.pip);
       uiOverlay.classList.add('visible');
       uiOverlay.classList.toggle('transparent-bg', isPip);
@@ -1348,18 +1492,24 @@
         rootEl.innerHTML = `
           <div class="topbar">
             <div class="brand"><span class="dot"></span> TV Casa</div>
-            <div class="pill" id="tvCountdown">Liberando TV en --</div>
+            <div class="pill accent" id="tvCountdown">Liberando TV en --</div>
           </div>
-          <div class="hero">
-            ${st.poster ? `<img class="poster" src="${esc(st.poster)}" alt="" />` : ''}
-            <div class="hero-text">
-              <div class="eyebrow warn">Pausa automática</div>
-              <h1>¿Seguís viendo?</h1>
-              <p class="sub">${esc(st.subtitle || 'Confirmá desde tu dispositivo para continuar con el próximo episodio.')}</p>
-            </div>
+          <div class="still-watching-center">
+            <div class="eyebrow warn" style="margin-bottom:0;">Pausa automática</div>
+            <h1 class="still-watching-title">¿Seguís viendo?</h1>
+            <p class="still-watching-sub">${esc(st.subtitle || 'Confirmá desde tu dispositivo para continuar con el siguiente episodio.')}</p>
+            ${st.title ? `
+              <div class="still-watching-next">
+                ${st.poster ? `<img src="${esc(st.poster)}" alt="" />` : ''}
+                <div>
+                  <div class="still-watching-next-kicker">A continuación</div>
+                  <div class="still-watching-next-title">${esc(st.title)}</div>
+                </div>
+              </div>
+            ` : ''}
           </div>
           <div class="footer-note">
-            <span>Próximo: ${esc(st.title || '')}</span>
+            <span>Respondé desde el reproductor flotante en tu dispositivo</span>
             <span id="tvClock"></span>
           </div>
         `;
@@ -1379,8 +1529,7 @@
             <span id="tvClock"></span>
           </div>
         `;
-      } else {
-        // loading
+      } else if (mode === 'loading') {
         rootEl.innerHTML = `
           <div class="topbar">
             <div class="brand"><span class="dot"></span> TV Casa</div>
@@ -1457,25 +1606,17 @@
           subtitle: md.subtitle ?? lastMediaMeta.subtitle,
           poster: img || lastMediaMeta.poster
         };
-        preparePauseOverlayAssets(lastMediaMeta);
       }
-      // Hold playback paused at frame 0 while the loading overlay covers the screen (VOD only).
-      // As soon as the stream is ready, we hide the loading overlay FIRST, wait 1 paint frame,
-      // and THEN start playback — zero seconds lost and zero rewind/seek!
+      // Keep req.autoplay untouched (true) so CAF never flashes its built-in pause UI,
+      // never stalls empty_moov chunked fMP4 at HAVE_METADATA, and Error 104 auto-escalation still works.
+      // Instead, gate reveal on loadPhase -> PLAYER_LOADING -> LOADED_DATA (frame 0 decoded BEFORE audio starts!).
       clearRevealTimers();
       clearActionPrompt();
-      userExplicitPause = false;
-      revealPlayRequested = false;
       const isLiveStream = req?.media?.streamType === cast.framework.messages.StreamType.LIVE
         || String(req?.media?.streamType || '').toUpperCase() === 'LIVE';
-      const loaderVisible = uiOverlay.classList.contains('visible')
-        && (!currentState || currentState.mode === 'loading' || currentState.mode === 'ready');
-      if (!isLiveStream && loaderVisible && req.autoplay !== false) {
-        awaitingRevealPlay = true;
-        req.autoplay = false;
-      } else {
-        awaitingRevealPlay = false;
-      }
+      loadPhase = 'intercepted';
+      lastLoadInterceptAt = Date.now();
+      pendingResumeTargetSec = isLiveStream ? 0 : Math.max(0, Number(req?.currentTime || 0));
       inSuggestionsOverlay = false;
       wasPaused = false;
       hidePauseOverlay();
@@ -1486,17 +1627,12 @@
 
     playerManager.setMessageInterceptor(cast.framework.messages.MessageType.PAUSE, (req) => {
       if (inSuggestionsOverlay || suggestionsLayerEl.classList.contains('visible')) return req;
-      userExplicitPause = true;
-      awaitingRevealPlay = false;
-      revealPlayRequested = false;
-      clearRevealTimers();
       wasPaused = true;
       showPauseOverlay();
       return req;
     });
 
     playerManager.setMessageInterceptor(cast.framework.messages.MessageType.PLAY, (req) => {
-      userExplicitPause = false;
       if (inSuggestionsOverlay || suggestionsLayerEl.classList.contains('visible')) {
         inSuggestionsOverlay = false;
         currentState = null;
@@ -1531,11 +1667,31 @@
 
     // Playback lifecycle hooks (instant fallback for physical TV remotes / HDMI-CEC)
     const ET = cast.framework.events.EventType;
+    if (ET.PLAYER_LOADING) {
+      playerManager.addEventListener(ET.PLAYER_LOADING, () => {
+        loadPhase = 'loading';
+        bindNativeVideoHooks();
+      });
+    }
+
+    if (ET.LOAD_START) {
+      playerManager.addEventListener(ET.LOAD_START, () => {
+        if (loadPhase === 'intercepted' || loadPhase === 'awaiting_load') {
+          loadPhase = 'loading';
+        }
+        bindNativeVideoHooks();
+      });
+    }
+
     if (ET.LOADED_METADATA) {
       playerManager.addEventListener(ET.LOADED_METADATA, () => {
+        if (loadPhase === 'intercepted') loadPhase = 'loading';
         bindNativeVideoHooks();
-        if (awaitingRevealPlay && !revealPlayRequested) {
-          armRevealFallback(2500);
+        if (pendingResumeTargetSec > 2 && !resumeRevealFailsafeTimer) {
+          resumeRevealFailsafeTimer = setTimeout(() => {
+            resumeRevealFailsafeTimer = null;
+            revealVideoFromLoader('failsafe', { force: true });
+          }, 1500);
         }
       });
     }
@@ -1543,29 +1699,27 @@
     if (ET.LOADED_DATA) {
       playerManager.addEventListener(ET.LOADED_DATA, () => {
         bindNativeVideoHooks();
-        if (awaitingRevealPlay) {
-          armRevealFallback(250);
-        } else {
-          revealVideoOnly();
-        }
+        revealVideoFromLoader('loadeddata');
       });
     }
 
     if (ET.CAN_PLAY) {
       playerManager.addEventListener(ET.CAN_PLAY, () => {
         bindNativeVideoHooks();
-        revealAndStartPlayback({ triggerPlay: true });
+        revealVideoFromLoader('canplay');
       });
     }
 
     playerManager.addEventListener(ET.PLAYER_LOAD_COMPLETE, () => {
       bindNativeVideoHooks();
-      preparePauseOverlayAssets();
-      revealAndStartPlayback({ triggerPlay: true });
+      const v = getNativeVideoEl();
+      if (v && v.readyState >= 2) {
+        revealVideoFromLoader('loadeddata');
+      }
     });
 
     playerManager.addEventListener(ET.PLAY, () => {
-      if (!awaitingRevealPlay) revealVideoOnly();
+      revealVideoFromLoader('play');
       if (inSuggestionsOverlay || suggestionsLayerEl.classList.contains('visible')) {
         inSuggestionsOverlay = false;
         currentState = null;
@@ -1586,10 +1740,8 @@
         clearTimeout(errorOverlayTimer);
         errorOverlayTimer = null;
       }
-      awaitingRevealPlay = false;
-      revealPlayRequested = false;
-      clearRevealTimers();
-      revealVideoOnly();
+      revealVideoFromLoader('playing');
+      scheduleDeferredPauseArtPreload();
       if (wasPaused || pauseOverlayEl.classList.contains('visible')) {
         wasPaused = false;
         hidePauseOverlay();
@@ -1598,54 +1750,50 @@
     });
 
     playerManager.addEventListener(ET.TIME_UPDATE, () => {
-      if (uiOverlay.classList.contains('visible') && (!currentState || currentState.mode === 'loading' || currentState.mode === 'ready')) {
+      if (loadPhase === 'loading' && uiOverlay.classList.contains('visible') && (!currentState || currentState.mode === 'loading' || currentState.mode === 'ready')) {
         const cur = Number(playerManager.getCurrentTimeSec() || 0);
         if (cur > 0.01) {
-          revealVideoOnly();
+          revealVideoFromLoader('timeupdate');
         }
       }
     });
 
     playerManager.addEventListener(ET.PAUSE, () => {
-      if (awaitingRevealPlay && !userExplicitPause) {
-        const v = getNativeVideoEl();
-        if (!v || v.readyState >= 2) {
-          revealAndStartPlayback({ triggerPlay: true });
-        }
-        return;
-      }
-      if (inSuggestionsOverlay || suggestionsLayerEl.classList.contains('visible')) return;
+      if (inSuggestionsOverlay || suggestionsLayerEl.classList.contains('visible') || uiOverlay.classList.contains('visible')) return;
       wasPaused = true;
       showPauseOverlay();
     });
 
     playerManager.addEventListener(cast.framework.events.EventType.BUFFERING, (e) => {
-      if (e?.isBuffering && !uiOverlay.classList.contains('visible') && !wasPaused && !awaitingRevealPlay) {
+      if (e?.isBuffering && !uiOverlay.classList.contains('visible') && !wasPaused) {
         flashActionHud('<div class="spinner" style="width:24px;height:24px;border-width:2.5px;"></div><span>Cargando...</span>', { durationMs: 2200 });
       }
     });
 
     playerManager.addEventListener(cast.framework.events.EventType.SEEKED, () => {
+      revealVideoFromLoader('seeked');
       const cur = Number(playerManager.getCurrentTimeSec() || 0) + Number(activeCustomData.startOffsetSec || 0);
       if (cur > 0 && !uiOverlay.classList.contains('visible')) {
         flashActionHud(`<span>${fmtClockSec(cur)}</span>`, { durationMs: 1100 });
       }
     });
 
-    playerManager.addEventListener(cast.framework.events.EventType.MEDIA_FINISHED, () => {
-      awaitingRevealPlay = false;
-      revealPlayRequested = false;
-      userExplicitPause = false;
-      clearRevealTimers();
+    playerManager.addEventListener(cast.framework.events.EventType.MEDIA_FINISHED, (ev) => {
+      const reason = String(ev?.endedReason || '').toUpperCase();
+      // When INTERRUPTED by a new LOAD, keep loadPhase intact so the incoming load tracks cleanly
+      if (reason !== 'INTERRUPTED') {
+        loadPhase = 'idle';
+        pendingResumeTargetSec = 0;
+        clearRevealTimers();
+      }
       clearActionPrompt();
       wasPaused = false;
       hidePauseOverlay();
     });
 
     playerManager.addEventListener(cast.framework.events.EventType.ERROR, (ev) => {
-      awaitingRevealPlay = false;
-      revealPlayRequested = false;
-      userExplicitPause = false;
+      loadPhase = 'idle';
+      pendingResumeTargetSec = 0;
       clearRevealTimers();
       clearActionPrompt();
       wasPaused = false;
