@@ -78,7 +78,7 @@
     .wrap {
       position: relative; z-index: 2;
       width: 100vw; height: 100vh;
-      padding: 44px 60px;
+      padding: 54px 76px;
       display: flex; flex-direction: column; justify-content: space-between;
     }
     .topbar {
@@ -1801,7 +1801,7 @@
             <p class="sub" style="font-size:22px;max-width:740px;">${esc(st.subtitle || 'Elegí una película, serie o canal desde tu dispositivo para empezar a reproducir al instante.')}</p>
           </div>
           <div class="footer-note">
-            <span>${st.profileName ? `Perfil: ${esc(st.profileName)}` : 'TV Casa Homelab'}</span>
+            <span>${st.profileName ? `Perfil: ${esc(st.profileName)}` : ''}</span>
             <span id="tvClock"></span>
           </div>
         `;
@@ -1824,7 +1824,7 @@
             </div>
           </div>
           <div class="footer-note">
-            <span>TV Casa Homelab</span>
+            <span></span>
             <span id="tvClock"></span>
           </div>
         `;
