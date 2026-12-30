@@ -1043,7 +1043,11 @@
     function syncPauseProgressOnly() {
       const mi = playerManager.getMediaInformation();
       const cd = mi?.customData || activeCustomData || {};
-      const offsetSec = Number(cd.startOffsetSec || 0);
+      const offsetSec = Number(
+        Number.isFinite(Number(activeCustomData?.startOffsetSec))
+          ? activeCustomData.startOffsetSec
+          : (cd.startOffsetSec || 0)
+      );
       const isTranscoded = Boolean(cd.isTranscoded);
       const knownDur = Number(activeCustomData?.durationSec || cd.durationSec || mi?.duration || 0);
       const rawCur = Number(playerManager.getCurrentTimeSec() || 0);
@@ -1532,14 +1536,17 @@
 
       if (mode === 'update_duration') {
         const d = Number(st.durationSec || 0);
+        let updated = false;
         if (d > 5) {
           activeCustomData.durationSec = d;
-          if (Number.isFinite(Number(st.startOffsetSec))) {
-            activeCustomData.startOffsetSec = Number(st.startOffsetSec);
-          }
-          if (pauseOverlayEl.classList.contains('visible')) {
-            syncPauseProgressOnly();
-          }
+          updated = true;
+        }
+        if (st.startOffsetSec != null && Number.isFinite(Number(st.startOffsetSec))) {
+          activeCustomData.startOffsetSec = Number(st.startOffsetSec);
+          updated = true;
+        }
+        if (updated && pauseOverlayEl.classList.contains('visible')) {
+          syncPauseProgressOnly();
         }
         return;
       }
