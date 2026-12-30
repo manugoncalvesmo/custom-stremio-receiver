@@ -1695,6 +1695,28 @@
         clearRevealTimers();
         loadPhase = 'awaiting_load';
         pendingResumeTargetSec = 0;
+        wasPaused = false;
+        // Immediately stop any previously playing/paused media so audio & video cease the instant
+        // the loading screen for a new title appears (never keep old title playing in the background).
+        if (!prevLoadingSameMedia) {
+          const curPs = String(playerManager.getPlayerState?.() || '').toUpperCase();
+          if (curPs === 'PLAYING' || curPs === 'PAUSED' || curPs === 'BUFFERING') {
+            try { playerManager.stop(); } catch {}
+          }
+          const nv = getNativeVideoEl();
+          if (nv && !nv.paused) {
+            try { nv.pause(); } catch {}
+          }
+        }
+      } else if (mode === 'next_episode') {
+        clearRevealTimers();
+        loadPhase = 'idle';
+        pendingResumeTargetSec = 0;
+        wasPaused = false;
+        const curPs = String(playerManager.getPlayerState?.() || '').toUpperCase();
+        if (curPs === 'PLAYING' || curPs === 'BUFFERING') {
+          try { playerManager.stop(); } catch {}
+        }
       } else if (mode === 'still_watching') {
         clearRevealTimers();
         loadPhase = 'idle';
@@ -2084,8 +2106,9 @@
 
     playerManager.addEventListener(cast.framework.events.EventType.MEDIA_FINISHED, (ev) => {
       const reason = String(ev?.endedReason || '').toUpperCase();
-      // When INTERRUPTED by a new LOAD, keep loadPhase and seekLoader intact so the incoming load tracks cleanly
-      if (reason !== 'INTERRUPTED') {
+      // Keep loadPhase and seekLoader intact when interrupted by a new LOAD or when we intentionally stopped
+      // the previous title while entering `mode: 'loading'` (`loadPhase === 'awaiting_load'`).
+      if (reason !== 'INTERRUPTED' && loadPhase !== 'awaiting_load') {
         loadPhase = 'idle';
         pendingResumeTargetSec = 0;
         clearRevealTimers();
